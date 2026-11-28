@@ -38,6 +38,25 @@ propriétaire après écoute), lues à la
 vitesse qui donne leur hauteur (deux demi-tons d'écart au plus) et enchaînées « à la main » ; il se pose sur le mi.
 Pour les années 50, la note et le souffle sont fabriqués pour Rembobine.
 
+Gothique et post-apocalyptique — enregistrements BigSoundBank, licence CC0 1.0 relue sur la page de chaque son le 28 novembre 2026 (« License CC0 (public domain) »), et VSCO-2-CE (CC0 1.0).
+
+| Époque | Son | Titre | N° | Auteur | Licence | Page |
+|---|---|---|---|---|---|---|
+| Gothique | l'allumette | Match #1 | 0004 | Joseph SARDIN | CC0 1.0 | https://bigsoundbank.com/match-s0004.html |
+| Gothique | les chaînes de la pancarte | Medium Chain #1 | 0360 | Denis Chardonnet | CC0 1.0 | https://bigsoundbank.com/medium-chain-1-s0360.html |
+| Gothique | la soufflerie de l'orgue | Keys/Organ/Rode_Blower.wav | — | VSCO-2-CE (orgue enregistré par Simon Dalzell, Ivy Audio) | CC0 1.0 | https://github.com/sgossner/VSCO-2-CE |
+| Gothique | L'ORGUE (trois sons tirés au hasard : gothique1, 2, 3) : le vrai plein jeu d'un orgue à tuyaux, sans filtre | Keys/Organ/Loud/Rode_Man3Open_04, _16, _19, _22, _28, _31, _34, _40, _43, _46 .wav (clavier) et Rode_Pedal_04.wav (pédalier) | — | VSCO-2-CE (orgue enregistré par Simon Dalzell, Ivy Audio, hiver 2015-16) | CC0 1.0 | https://github.com/sgossner/VSCO-2-CE |
+| Post-apocalyptique | le panneau de tôle qui grince | Metal grinding | 0779 | Joseph SARDIN | CC0 1.0 | https://bigsoundbank.com/metal-grinding-s0779.html |
+| Post-apocalyptique | le moteur qui prend, au loin | Starting crank | 2545 | Joseph SARDIN | CC0 1.0 | https://bigsoundbank.com/starting-crank-s2545.html |
+| Post-apocalyptique | les ampoules qui s'allument | Flashing light bulb #1 | 2143 | Joseph SARDIN | CC0 1.0 | https://bigsoundbank.com/flashing-light-bulb-1-s2143.html |
+
+Gothique : chaque note d'orgue est l'échantillon de sa touche, ou celui d'un ou deux demi-tons plus bas lu plus vite ; la réverbération
+de nef est calculée (aucun enregistrement). Le son « gothique2 » joue un court geste à la manière de l'ouverture d'une toccata pour
+orgue du XVIIIe siècle (œuvre du domaine public) : c'est une exécution originale, aucun enregistrement existant n'est repris.
+
+Les enregistrements de machines sont coupés, filtrés et privés de leurs sifflements (il ne reste que du bruit sans hauteur). L'orgue
+(gothique) est un vrai instrument ; pour le post-apocalyptique la note est fabriquée pour Rembobine (aucun instrument n'est imité).
+
 Variantes de la Chaumière proposées au propriétaire (pas dans l'appli ; à créditer ici si l'une est retenue), toutes VSCO-2-CE,
 CC0 1.0, https://github.com/sgossner/VSCO-2-CE : flûte — LDFlute_susNV_E3_v3_1.wav, LDFlute_susNV_A3_v3_1.wav ; corde pincée — harpe KSHarp_E3_mf.wav, KSHarp_G3_mf.wav, KSHarp_B3_mf.wav ;
 tambourin sur cadre — rtomtom_frame2.wav.
