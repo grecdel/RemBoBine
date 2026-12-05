@@ -63,12 +63,26 @@ case "$QUOI" in
     echo "module : posé" ;;
   deposer)
     [ $LOCAL = 1 ] && { echo "module : $# fichier(s) gardé(s) sur la machine"; exit 0; }
-    for f in "$@"; do gm release upload "$PROV" "$f" --clobber || { echo "::error::module : dépôt d'un fichier intermédiaire impossible"; exit 1; }; done
+    # GitHub refuse les fichiers de plus de 2 Gio : au-delà de 1,8 Gio, le fichier part en morceaux (recollés par « recevoir »)
+    for f in "$@"; do
+      if [ "$(stat -c %s "$f")" -gt 1900000000 ]; then
+        rm -f "$f".morceau-*; split -b 1800M -d -a 2 "$f" "$f.morceau-" || { echo "::error::module : découpage impossible"; exit 1; }
+        for p in "$f".morceau-*; do gm release upload "$PROV" "$p" --clobber || { echo "::error::module : dépôt d'un fichier intermédiaire impossible"; exit 1; }; rm -f "$p"; done
+        echo "module : fichier de $(( $(stat -c %s "$f") / 1048576 )) Mo déposé en morceaux"
+      else
+        gm release upload "$PROV" "$f" --clobber || { echo "::error::module : dépôt d'un fichier intermédiaire impossible"; exit 1; }
+      fi
+    done
     echo "module : $# fichier(s) déposé(s)" ;;
   recevoir)
     mkdir -p build; n=0
     if [ $LOCAL = 1 ]; then for f in "$@"; do [ -f "build/module-depot/$f" ] && cp "build/module-depot/$f" "build/$f"; [ -f "build/$f" ] && n=$((n + 1)); done; echo "module : $n/$# fichier(s) trouvé(s) sur la machine"; [ $n -gt 0 ]; exit; fi
-    for f in "$@"; do gm release download "$PROV" -p "$f" -D build --clobber && n=$((n + 1)); done
+    for f in "$@"; do
+      if gm release download "$PROV" -p "$f" -D build --clobber; then n=$((n + 1))
+      elif gm release download "$PROV" -p "$f.morceau-*" -D build --clobber && ls build/"$f".morceau-* >/dev/null 2>&1; then
+        cat build/"$f".morceau-* > "build/$f" && n=$((n + 1)); rm -f build/"$f".morceau-*
+      fi
+    done
     echo "module : $n/$# fichier(s) repris"
     [ $n -gt 0 ] ;;
   controle)
