@@ -374,6 +374,8 @@ jobs:
           path: build/composants/android-arm32
           key: ${{ steps.cc.outputs.android_arm32 }}
           fail-on-cache-miss: true
+      - name: Gradle par la copie de Google
+        run: bash ci/gradle_miroir.sh
       - name: Fabriquer l'APK
         env:
           RBB_PCK_KEY: ${{ steps.coffre.outputs.cle }}
