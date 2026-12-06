@@ -394,6 +394,13 @@ jobs:
           unzip -l build/android/Rembobine-non-signe.apk | grep -q "assets/ejs/data/loader.js" || { echo "::error::émulateur absent de l'APK"; exit 1; }
           # le lecteur de manuels (pdf.js) aussi
           unzip -l build/android/Rembobine-non-signe.apk | grep -q "assets/pdfjs/pdf.worker.min.js" || { echo "::error::lecteur de PDF absent de l'APK"; exit 1; }
+          # l'écran de démarrage de Rembobine (code Java) doit être compilé dans l'APK, sinon l'appli ne s'ouvre pas
+          python3 - build/android/Rembobine-non-signe.apk <<'PY'
+          import sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1]); dex = b"".join(z.read(n) for n in z.namelist() if n.startswith("classes") and n.endswith(".dex"))
+          manque = [c for c in ("RembobineActivity", "LecteurActivity", "MiseAJour", "MajFichiers") if b"Lfr/rembobine/app/" + c.encode() + b";" not in dex]
+          if manque: print("::error::classes absentes de l'APK : " + ", ".join(manque)); sys.exit(1)
+          PY
       - name: Signer l'APK
         env:
           RBB_SIGNING_KEY: ${{ secrets.RBB_SIGNING_KEY }}

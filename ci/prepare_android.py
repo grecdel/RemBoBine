@@ -10,7 +10,12 @@ if not build.exists():
     sys.exit("android/build absent : lance d'abord godot --headless --(modèle Android installé)")
 
 # 1) notre écran de démarrage (Java) et l'ajout au manifeste
-shutil.copytree(root / "android" / "src", build / "src", dirs_exist_ok=True)
+# Godot 4.3 compilait le dossier « src » ; depuis Godot 4.4, le modèle ne compile plus que src/main/java : nos classes
+# copiées dans « src » étaient ignorées (APK 1.0.0+117 : aucune activité Rembobine, l'appli ne s'ouvrait pas)
+java_dir = build / "src" / "main" / "java"
+if "java.srcDirs = ['src']" in (build / "build.gradle").read_text():
+    java_dir = build / "src"
+shutil.copytree(root / "android" / "src", java_dir, dirs_exist_ok=True)
 # Le manifeste : Godot (4.3 comme 4.7) RÉÉCRIT src/release/AndroidManifest.xml à chaque export (le nôtre, copié là, était
 # écrasé : l'appli démarrait alors directement sur le module, avec son écran « cassette », bloquée à
 # l'horizontale). On garde donc nos ajouts à part (rbb_manifest/) et Gradle les ajoute au manifeste de Godot
