@@ -884,6 +884,8 @@ public class RembobineActivity extends Activity {
 		retourDemande = false;
 		if (!viaRetour) moduleVivant = false;
 		boolean quick = !viaRetour && System.currentTimeMillis() - tModule < 8000 && !moduleOk();
+		// fermé tout seul : rapport (cause donnée par Android, journal), proposé au partage sauf si on réessaie aussitôt
+		if (!viaRetour) rapportModule(!(quick && !compatModule), quick);
 		if (quick && !compatModule) {
 			Maison.prefs(this).edit().putBoolean("moduleCompat", true).apply();
 			lancerModule(jsonModule, true, true);
@@ -894,6 +896,139 @@ public class RembobineActivity extends Activity {
 		String mj = "progres: (function () { try { return JSON.parse(" + JSONObject.quote(prog) + "); } catch (e) { return null; } })()";
 		String r = quick ? "{ ok: false, err: 'gpu' }" : (reessaiModule ? "{ ok: true, compat1: true, " + mj + " }" : "{ ok: true, " + mj + " }");
 		web.evaluateJavascript("window.__rbbModuleFini && window.__rbbModuleFini(" + r + ");", null);
+	}
+
+	// Rapport quand le module se ferme sans « Retour au logiciel » : ce qu'Android dit de la fin de son processus
+	// (raison, mémoire, trace d'un plantage natif), la fin de son journal (user://logs/godot.log) et du journal système de
+	// l'appli. Gardé dans files/rapport_module.txt (les deux essais s'y suivent) et proposé au partage.
+	private static final String[] RAISONS = { "inconnue", "fin normale", "tué par un signal", "manque de mémoire", "plantage Java",
+		"plantage natif", "ne répond plus", "échec au démarrage", "permission changée", "ressources excessives", "arrêt demandé",
+		"arrêt par l'utilisateur", "dépendance morte", "autre", "gelé", "paquet changé", "paquet mis à jour" };
+
+	private void rapportModule(final boolean montrer, final boolean rapide) {
+		final long t0 = tModule, maintenant = System.currentTimeMillis();
+		final boolean compat = compatModule;
+		new Thread(new Runnable() {
+			public void run() {
+				try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
+				StringBuilder r = new StringBuilder();
+				r.append("=== Rapport Rembobine : module fermé tout seul ===\n");
+				r.append("date : ").append(new java.util.Date(maintenant)).append("\n");
+				try { r.append("appli : ").append(getPackageManager().getPackageInfo(getPackageName(), 0).versionName).append("\n"); } catch (Exception ignored) {}
+				r.append("appareil : ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append(", Android ").append(Build.VERSION.RELEASE)
+					.append(" (API ").append(Build.VERSION.SDK_INT).append("), ").append(java.util.Arrays.toString(Build.SUPPORTED_ABIS)).append("\n");
+				try {
+					android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+					android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+					am.getMemoryInfo(mi);
+					r.append("mémoire : ").append(mi.totalMem / 1048576).append(" Mo en tout, ").append(mi.availMem / 1048576).append(" Mo libres\n");
+				} catch (Exception ignored) {}
+				r.append("mode simplifié : ").append(compat).append(", durée : ").append((maintenant - t0) / 1000.0).append(" s, fermé aussitôt : ").append(rapide).append("\n");
+				if (Build.VERSION.SDK_INT >= 30) {
+					try {
+						android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+						for (android.app.ApplicationExitInfo e : am.getHistoricalProcessExitReasons(getPackageName(), 0, 8)) {
+							if (e.getTimestamp() < t0 - 2000) continue;
+							int rs = e.getReason();
+							r.append("\n--- fin du processus ").append(e.getProcessName()).append(" ---\n");
+							r.append("raison : ").append(rs >= 0 && rs < RAISONS.length ? RAISONS[rs] : String.valueOf(rs)).append(" (").append(rs).append(")")
+								.append(", code : ").append(e.getStatus()).append(", importance : ").append(e.getImportance()).append("\n");
+							r.append("mémoire du processus : ").append(e.getPss() / 1024).append(" Mo (PSS), ").append(e.getRss() / 1024).append(" Mo (RSS)\n");
+							if (e.getDescription() != null) r.append("description : ").append(e.getDescription()).append("\n");
+							// trace d'un plantage natif (tombstone) ou d'un blocage : seulement ses morceaux lisibles
+							try (java.io.InputStream in = e.getTraceInputStream()) {
+								if (in != null) {
+									byte[] b = lireTout(in, 2 * 1024 * 1024);
+									r.append("trace :\n").append(lisible(b, 40000)).append("\n");
+								}
+							} catch (Exception ignored) {}
+						}
+					} catch (Exception ex) { r.append("raisons indisponibles : ").append(ex).append("\n"); }
+				}
+				for (File d : new File[] { getFilesDir(), getExternalFilesDir(null) }) {
+					if (d == null) continue;
+					File f = new File(d, "logs/godot.log");
+					if (!f.exists()) continue;
+					r.append("\n--- fin de ").append(f.getPath()).append(" ---\n").append(finFichier(f, 250));
+				}
+				try {
+					Process pr = Runtime.getRuntime().exec(new String[] { "logcat", "-d", "-v", "time", "-t", "700" });
+					String jl = new String(lireTout(pr.getInputStream(), 4 * 1024 * 1024), StandardCharsets.UTF_8);
+					if (jl.length() > 90000) jl = jl.substring(jl.length() - 90000);
+					r.append("\n--- journal système de l'appli ---\n").append(jl);
+				} catch (Exception ex) { r.append("journal système indisponible : ").append(ex).append("\n"); }
+				final String txt = r.toString();
+				final File out = new File(getFilesDir(), "rapport_module.txt");
+				try (java.io.FileOutputStream o = new java.io.FileOutputStream(out, !montrer)) {
+					o.write(txt.getBytes(StandardCharsets.UTF_8));
+				} catch (Exception ignored) {}
+				if (!montrer) return;
+				runOnUiThread(new Runnable() {
+					public void run() { proposerRapport(out); }
+				});
+			}
+		}).start();
+	}
+
+	private void proposerRapport(File f) {
+		String txt;
+		try { txt = new String(lireTout(new java.io.FileInputStream(f), 2 * 1024 * 1024), StandardCharsets.UTF_8); } catch (Exception e) { return; }
+		if (txt.length() > 400000) txt = txt.substring(0, 400000);
+		final String rapport = txt;
+		try {
+			new android.app.AlertDialog.Builder(this)
+				.setTitle("Le module s'est fermé tout seul")
+				.setMessage("Un rapport a été préparé (appareil, raison donnée par Android, journal). Partagez-le avec la personne qui vous aide à corriger le problème.")
+				.setPositiveButton("Partager le rapport", (dlg, w) -> {
+					Intent s = new Intent(Intent.ACTION_SEND);
+					s.setType("text/plain");
+					s.putExtra(Intent.EXTRA_SUBJECT, "Rapport Rembobine");
+					s.putExtra(Intent.EXTRA_TEXT, rapport);
+					try { startActivity(Intent.createChooser(s, "Partager le rapport")); } catch (Exception ignored) {}
+				})
+				.setNeutralButton("Copier", (dlg, w) -> {
+					try {
+						android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+						cm.setPrimaryClip(android.content.ClipData.newPlainText("Rapport Rembobine", rapport));
+						android.widget.Toast.makeText(this, "Rapport copié", android.widget.Toast.LENGTH_SHORT).show();
+					} catch (Exception ignored) {}
+				})
+				.setNegativeButton("Fermer", null)
+				.show();
+		} catch (Exception ignored) {}
+	}
+
+	private static byte[] lireTout(java.io.InputStream in, int max) throws java.io.IOException {
+		java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+		byte[] b = new byte[16384];
+		int n;
+		while ((n = in.read(b)) > 0) { o.write(b, 0, n); if (o.size() > max) break; }
+		in.close();
+		return o.toByteArray();
+	}
+
+	// morceaux lisibles (≥ 5 caractères) d'une trace binaire : noms de fonctions, bibliothèques, message d'abandon
+	private static String lisible(byte[] b, int max) {
+		StringBuilder s = new StringBuilder(), cur = new StringBuilder();
+		for (byte x : b) {
+			if (x >= 32 && x < 127) { cur.append((char) x); continue; }
+			if (cur.length() >= 5) s.append(cur).append('\n');
+			cur.setLength(0);
+			if (s.length() > max) break;
+		}
+		if (cur.length() >= 5) s.append(cur);
+		return s.toString();
+	}
+
+	private static String finFichier(File f, int lignes) {
+		java.util.ArrayDeque<String> q = new java.util.ArrayDeque<>();
+		try (java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(f), StandardCharsets.UTF_8))) {
+			String l;
+			while ((l = br.readLine()) != null) { q.add(l); if (q.size() > lignes) q.poll(); }
+		} catch (Exception e) { return "(illisible : " + e + ")\n"; }
+		StringBuilder s = new StringBuilder();
+		for (String l : q) s.append(l).append('\n');
+		return s.toString();
 	}
 
 	// lecture des puces seulement quand la page l'a demandé et que l'appli est au premier plan
