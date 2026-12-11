@@ -58,14 +58,25 @@ const WD_GROUP = new Set(["Q24856", "Q196600"]);
 const DESC_GROUP = /s[eé]rie de films|film series|franchise|saga\b|trilogie|trilogy|t[eé]tralogie/i;
 const Q_TRAILER = "Q622550";
 // langue d'une vidéo (Wikidata P407) et langue originale d'un film (P364)
-const Q_LANG = { Q150: "fr", Q1860: "en" };
+const Q_LANG = { Q150: "fr", Q1860: "en", Q188: "de", Q1321: "es", Q652: "it", Q5146: "pt", Q7411: "nl", Q5287: "ja", Q9176: "ko", Q7850: "zh",
+  Q7737: "ru", Q809: "pl", Q9027: "sv", Q9035: "da", Q9043: "no", Q25167: "no", Q1412: "fi", Q13955: "ar", Q256: "tr", Q9168: "fa", Q1568: "hi" };
+// langue du système de la machine du serveur (« fr_FR.UTF-8 » → « fr ») : ses bandes-annonces passent en premier dans la liste
+// gardée ; la page range ensuite la liste selon la langue de l'appareil qui l'affiche
+const SYS_LANG = (() => {
+  const v = String(process.env.REMBOBINE_LANGUE || process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || "").toLowerCase();
+  let m = v.match(/^([a-z]{2})(?:[_.@-]|$)/); if (m) return m[1];
+  try { m = Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase().match(/^([a-z]{2})/); if (m) return m[1]; } catch (_) {}
+  return "fr";
+})();
+const LANG_ORDRE = [...new Set([SYS_LANG, "fr", "en"])];
+const lang2 = (x) => (/^[a-z]{2}$/i.test(String(x || "")) ? String(x).toLowerCase() : "");
 // « The Office (US) » : le pays d'origine aide à choisir entre deux homonymes (Wikidata P495)
 const PAYS = { us: "Q30", usa: "Q30", uk: "Q145", gb: "Q145", fr: "Q142", ca: "Q16", au: "Q408", be: "Q31", de: "Q183", es: "Q29", it: "Q38", jp: "Q17", nz: "Q664", kr: "Q884", dk: "Q35", se: "Q34", no: "Q20" };
 // version de la recherche : un titre PAS trouvé par une recherche plus ancienne est recherché une fois de plus
 // (3 : numéros d'ordre, séries homonymes) ; les fiches trouvées ne sont pas refaites (rien n'est retéléchargé)
 const SV = 3;
 // version de la liste des bandes-annonces : recalculée pour les fiches déjà gardées (Wikidata, TMDB, Dailymotion seulement)
-const TV = 1;
+const TV = 2;   // 2 : bandes-annonces dans toutes les langues (plus seulement français et anglais)
 // console du jeu → plateforme Wikidata (P400)
 const WD_PLAT = { md: ["Q10676"], snes: ["Q183259"], nes: ["Q172742"], gb: ["Q186437"], gbc: ["Q203992"], gba: ["Q188642"], n64: ["Q184839"], nds: ["Q170323"], psx: ["Q10677"], ps2: ["Q10680"],
   sms: ["Q209868"], gg: ["Q751719"], pce: ["Q1057377"], a26: ["Q206261"], "32x": ["Q1063978"], psp: ["Q170325"], gc: ["Q182172"], wii: ["Q8079"], vb: ["Q164651"], c64: ["Q99775"], zx: ["Q23882"], segacd: ["Q1047516"] };
@@ -460,7 +471,7 @@ function createFiches(o) {
   function tmdbVideos(list) {
     return (list || []).filter((v) => (v.site === "YouTube" && /^[\w-]{11}$/.test(v.key || "")) || (v.site === "Vimeo" && /^\d{5,12}$/.test(String(v.key || ""))))
       .filter((v) => v.type === "Trailer" || v.type === "Teaser")
-      .map((v) => ({ site: v.site === "Vimeo" ? "vimeo" : "youtube", id: String(v.key), lang: v.iso_639_1 === "fr" || v.iso_639_1 === "en" ? v.iso_639_1 : "", titre: String(v.name || ""), source: "TMDB",
+      .map((v) => ({ site: v.site === "Vimeo" ? "vimeo" : "youtube", id: String(v.key), lang: lang2(v.iso_639_1), titre: String(v.name || ""), source: "TMDB",
         rank: v.type === "Trailer" ? (v.official === false ? 1 : 0) : 2 }));
   }
   async function tmdb(key, title, year, kind, strict) {
@@ -471,7 +482,7 @@ function createFiches(o) {
     const names = (z) => [z.title, z.original_title, z.name, z.original_name].filter(Boolean).map(core);
     const like = (z) => names(z).some((n) => { const w = new Set(n.split(" ")); return wantW.filter((x) => w.has(x)).length / Math.max(1, wantW.length) >= 0.6; });
     const r = res.find((z) => names(z).includes(want)) || (!strict && res[0] && like(res[0]) ? res[0] : null); if (!r) return null;
-    const d = await get(`${B.tmdb}/3/${t}/${r.id}?api_key=${enc(key)}&language=fr-FR&include_video_language=fr,en,null&append_to_response=credits,videos,${t === "movie" ? "release_dates" : "content_ratings"}`);
+    const d = await get(`${B.tmdb}/3/${t}/${r.id}?api_key=${enc(key)}&language=fr-FR&include_video_language=${[...LANG_ORDRE, "null"].join(",")}&append_to_response=credits,videos,${t === "movie" ? "release_dates" : "content_ratings"}`);
     const x = d || r;
     // âge conseillé : la classification française d'abord, sinon celle des États-Unis
     const certOf = (cc) => { if (!d) return ""; if (t === "movie") { const c = ((d.release_dates || {}).results || []).find((z) => z.iso_3166_1 === cc); return c ? ((c.release_dates || []).map((z) => z.certification).find(Boolean) || "") : ""; }
@@ -483,7 +494,7 @@ function createFiches(o) {
       year: Number(String(x.release_date || x.first_air_date || "").slice(0, 4)) || 0,
       genre: (x.genres || []).map((g) => g.name).slice(0, 3).join(", "), cast: d && d.credits ? d.credits.cast.slice(0, 8).map((c) => c.name) : [],
       director: d && d.credits ? (d.credits.crew.find((c) => c.job === "Director") || {}).name || ((x.created_by || [])[0] || {}).name || "" : "", tmdb: r.id, cert, trailers,
-      label: x.title || x.name || "", olang: x.original_language === "fr" || x.original_language === "en" ? x.original_language : "",
+      label: x.title || x.name || "", olang: lang2(x.original_language),
       runtime: Number(x.runtime) || Number((x.episode_run_time || [])[0]) || 0 };
   }
 
@@ -500,7 +511,7 @@ function createFiches(o) {
     const t = String(title || "").replace(/\s*\([^)]*\)\s*$/, "").trim(); if (!t || !core(t)) return [];
     if (Date.now() < dmOff) return null;
     const lim0 = stats.limited, f0 = stats.fail, e0 = stats.err;
-    const s = await get(`${B.dm}/videos?search=${enc(`${t} ${year || ""} bande annonce vf`.replace(/\s+/g, " ").trim())}&fields=id,title,duration,language&limit=20`);
+    const s = await get(`${B.dm}/videos?search=${enc(`${t} ${year || ""} ${SYS_LANG === "fr" ? "bande annonce vf" : "trailer"}`.replace(/\s+/g, " ").trim())}&fields=id,title,duration,language&limit=20`);
     if (!s && (stats.limited > lim0 || stats.fail > f0 || stats.err > e0)) { if (++dmFails >= 3) { dmFails = 0; dmOff = Date.now() + 30 * 60000; } return null; }
     dmFails = 0;
     const want = core(t).split(" ").filter(Boolean), wantSet = new Set(want), out = [];
@@ -517,16 +528,16 @@ function createFiches(o) {
       const rest = words.filter((w) => !wantSet.has(w) && !DM_SKIP.has(w) && !years.includes(Number(w)));
       if (rest.some((w) => /^(\d{1,2}|ii|iii|iv|vi|part|partie|chapitre|chapter|returns|retour)$/.test(w) && !(kind === "serie" && /^\d{1,2}$/.test(w) && /\b(saison|season) \d/.test(n)))) continue;
       const vf = /\b(vf|vff|vfq|version francaise|en francais)\b/.test(n), vost = /\b(vost|vostfr|vo|sous titres?)\b/.test(n);
-      const lang = olang === "fr" || vf ? "fr" : vost ? olang || "" : v.language === "fr" || v.language === "en" ? v.language : olang || "";
+      const lang = olang === "fr" || vf ? "fr" : vost ? olang || "" : lang2(v.language) || olang || "";
       out.push({ site: "dailymotion", id, lang, titre: String(v.title || "").slice(0, 140), source: "Dailymotion", rank: vf || vost ? 2 : 3 });
       if (out.length >= 3) break;
     }
     return out;
   }
-  // toutes les candidates rangées : françaises, puis anglaises, puis les autres ; dans une langue, les « vraies » d'abord
+  // toutes les candidates rangées : langue du système, puis français, anglais, puis les autres ; dans une langue, les « vraies » d'abord
   function sortTrailers(list) {
-    const LR = { fr: 0, en: 1 }, SR = { TMDB: 0, Wikidata: 1, Dailymotion: 2 }, seen = new Set(), out = [];
-    for (const x of (list || []).slice().sort((a, b) => (LR[a.lang] ?? 2) - (LR[b.lang] ?? 2) || (a.rank ?? 3) - (b.rank ?? 3) || (SR[a.source] ?? 3) - (SR[b.source] ?? 3))) {
+    const LR = Object.fromEntries(LANG_ORDRE.map((l, i) => [l, i])), SR = { TMDB: 0, Wikidata: 1, Dailymotion: 2 }, seen = new Set(), out = [];
+    for (const x of (list || []).slice().sort((a, b) => (LR[a.lang] ?? LANG_ORDRE.length) - (LR[b.lang] ?? LANG_ORDRE.length) || (a.rank ?? 3) - (b.rank ?? 3) || (SR[a.source] ?? 3) - (SR[b.source] ?? 3))) {
       const k = x.site + ":" + x.id; if (seen.has(k)) continue; seen.add(k);
       out.push({ site: x.site, id: x.id, lang: x.lang || "", titre: String(x.titre || "").slice(0, 140), source: x.source || "", rank: x.rank ?? 3 });
       if (out.length >= 8) break;
@@ -720,7 +731,7 @@ function createFiches(o) {
     }
     const lim0 = stats.limited, f0 = stats.fail, e0 = stats.err, list = [];
     if (r.wd) { const c = await get(`${B.wikidata}/w/api.php?action=wbgetclaims&entity=${enc(r.wd)}&property=P1651&format=json`); if (c) list.push(...wdTrailers({ claims: c.claims || {} }, it.kind)); }
-    if (tmdbKey && r.tmdb) { const v = await get(`${B.tmdb}/3/${it.kind === "serie" ? "tv" : "movie"}/${enc(r.tmdb)}/videos?api_key=${enc(tmdbKey)}&language=fr-FR&include_video_language=fr,en,null`); if (v) list.push(...tmdbVideos(v.results)); }
+    if (tmdbKey && r.tmdb) { const v = await get(`${B.tmdb}/3/${it.kind === "serie" ? "tv" : "movie"}/${enc(r.tmdb)}/videos?api_key=${enc(tmdbKey)}&language=fr-FR&include_video_language=${[...LANG_ORDRE, "null"].join(",")}`); if (v) list.push(...tmdbVideos(v.results)); }
     else if (!r.wd && r.yt) list.push({ site: "youtube", id: r.yt, lang: "", titre: "", source: "TMDB", rank: 1 });   // trouvée avec une clé TMDB retirée depuis
     if (stats.limited > lim0 || stats.fail > f0 || stats.err > e0) return false;   // Wikidata ou TMDB sans réponse : refait plus tard
     const dm = await dmTrailers(...dmArgs);
