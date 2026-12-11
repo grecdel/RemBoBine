@@ -364,6 +364,8 @@ module.exports = function moduleNatif(o) {
     film() { unpin(); },
     state() { return G ? G.state : "absent"; },
     stop() { quitting = true; if (G) { kill(G); } },
+    // fin du journal du module (« Signaler un problème »)
+    journal(n) { return tailFile(godotLogFile(), Math.min(200, Number(n) || 60)); },
     dossier
   };
 };

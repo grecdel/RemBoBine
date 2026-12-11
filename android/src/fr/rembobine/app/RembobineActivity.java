@@ -159,7 +159,11 @@ public class RembobineActivity extends Activity {
 					// commande vocale : le service de reconnaissance d'Android, puis window.rbbVoice(texte)
 					" voice: function () { return GbxAndroid.voice(K); }," +
 					// « Lecteur par défaut » (Paramètres) : les réglages d'Android des applis par défaut
-					" defaultApps: function () { GbxAndroid.defaultApps(K); } }; })(" + JSONObject.quote(cle) + ");", null);
+					" defaultApps: function () { GbxAndroid.defaultApps(K); }," +
+					// « Signaler un problème » : capture de l'écran, rapports laissés par le module (comme l'appli de bureau)
+					" capture: function () { return Promise.resolve(GbxAndroid.capture(K)); }," +
+					" rapports: function () { var r = {}; try { r = JSON.parse(GbxAndroid.rapports(K)) || {}; } catch (e) {} return Promise.resolve({ plantage: r.plantage || null, attente: r.attente || [], journal: [] }); }," +
+					" rapportsVus: function (n) { GbxAndroid.rapportsVus(K, JSON.stringify(n || [])); return Promise.resolve(true); } }; })(" + JSONObject.quote(cle) + ");", null);
 				if (openRemote) { openRemote = false; v.evaluateJavascript("setTimeout(function () { window.rbbRemoteOpen && window.rbbRemoteOpen(); }, 900);", null); }
 			}
 		});
@@ -250,6 +254,8 @@ public class RembobineActivity extends Activity {
 		}
 	}
 
+	private static final String RAPPORT_NOM = "^[\\w.\\-]{1,80}\\.json$";
+
 	// ---------- films hors-ligne (version légère préparée par le serveur de la maison) ----------
 	private static final String OFFLINE_NAME = "^[\\w .\\-()]{1,120}\\.mp4$";
 	private java.io.File offlineDir() {
@@ -297,6 +303,81 @@ public class RembobineActivity extends Activity {
 	}
 
 	private class Bridge {
+		// ---------- « Signaler un problème » ----------
+		// capture de l'écran de la page (réduite, JPEG), en « data: » ; "" si impossible
+		@JavascriptInterface
+		public String capture(String k) {
+			if (!ok(k) || web == null) return "";
+			final String[] out = { "" };
+			final java.util.concurrent.CountDownLatch fin = new java.util.concurrent.CountDownLatch(1);
+			runOnUiThread(new Runnable() { public void run() {
+				try {
+					int w = web.getWidth(), h = web.getHeight();
+					if (w > 0 && h > 0) {
+						android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+						web.draw(new android.graphics.Canvas(bm));
+						float k2 = Math.min(1f, 1280f / Math.max(w, h));
+						if (k2 < 1f) { android.graphics.Bitmap r = android.graphics.Bitmap.createScaledBitmap(bm, Math.round(w * k2), Math.round(h * k2), true); bm.recycle(); bm = r; }
+						java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+						bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 72, o);
+						bm.recycle();
+						out[0] = "data:image/jpeg;base64," + android.util.Base64.encodeToString(o.toByteArray(), android.util.Base64.NO_WRAP);
+					}
+				} catch (Throwable ignored) {}
+				fin.countDown();
+			} });
+			try { fin.await(3, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
+			return out[0];
+		}
+
+		// ce que le module a laissé pour la page : le dernier rapport de fin anormale (files/rapport_module.txt) et les
+		// signalements faits dans le module (user://signalements/*.json, l'appli n'ayant pas de serveur à elle)
+		@JavascriptInterface
+		public String rapports(String k) {
+			JSONObject r = new JSONObject();
+			if (!ok(k)) return r.toString();
+			try {
+				File f = new File(getFilesDir(), "rapport_module.txt");
+				if (f.exists()) {
+					JSONObject p = new JSONObject();
+					p.put("t", f.lastModified());
+					String t = new String(lireTout(new java.io.FileInputStream(f), 4 * 1024 * 1024), StandardCharsets.UTF_8);
+					p.put("texte", t.length() > 120000 ? t.substring(t.length() - 120000) : t);
+					r.put("plantage", p);
+				}
+				JSONArray a = new JSONArray();
+				for (File d : new File[] { getFilesDir(), getExternalFilesDir(null) }) {
+					if (d == null) continue;
+					File[] l = new File(d, "signalements").listFiles();
+					if (l == null) continue;
+					java.util.Arrays.sort(l);
+					for (File x : l) {
+						if (a.length() >= 10 || !x.getName().matches(RAPPORT_NOM) || x.length() > 3 * 1024 * 1024) continue;
+						JSONObject o = new JSONObject();
+						o.put("nom", x.getName());
+						o.put("data", new String(lireTout(new java.io.FileInputStream(x), 3 * 1024 * 1024), StandardCharsets.UTF_8));
+						a.put(o);
+					}
+				}
+				r.put("attente", a);
+			} catch (Exception ignored) {}
+			return r.toString();
+		}
+
+		// la page les a rangés sur le serveur (ou chez elle) : retirés du dossier d'échange
+		@JavascriptInterface
+		public void rapportsVus(String k, String noms) {
+			if (!ok(k) || noms == null) return;
+			try {
+				JSONArray a = new JSONArray(noms);
+				for (int i = 0; i < a.length() && i < 20; i++) {
+					String n = a.optString(i, "");
+					if (!n.matches(RAPPORT_NOM)) continue;
+					for (File d : new File[] { getFilesDir(), getExternalFilesDir(null) }) if (d != null) new File(new File(d, "signalements"), n).delete();
+				}
+			} catch (Exception ignored) {}
+		}
+
 		@JavascriptInterface
 		public String offlineList(String k) {
 			JSONArray out = new JSONArray();

@@ -34,6 +34,7 @@ const { createModuleProgres } = require("./module_progres");
 const { createCollection } = require("./collection");
 const { createFichePlus } = require("./fiche_plus");
 const { createMemoire } = require("./memoire");
+const { createSignalements } = require("./signalements");
 
 const API = 1;
 
@@ -388,6 +389,10 @@ function createServer(opt = {}) {
   // disques USB branchés, CD/DVD dans le lecteur, « Tout va bien ? » (voir maison.js)
   // la progression du module, partagée entre le PC et le Raspberry : la plus récente gagne (voir module_progres.js)
   const MP = createModuleProgres({ dataDir: S.data, emit });
+  // « Signaler un problème » : rapports de la maison, rangés ici (voir signalements.js) ; envoi automatique facultatif
+  const SG = createSignalements({ dataDir: S.data, emit, log, version: () => S.version, build: () => S.build, githubApi: opt.githubApi, fetch: opt.fetch,
+    journal: (n) => S.log.slice(-n).map((l) => `${new Date(l.t).toISOString()} ${l.level} ${l.msg}`) });
+  S.signalements = SG;
   const MA = createMaison({ S, emit, log, playOnTv, rescan, saveCfg, opt: { usbBases: opt.usbBases, usbPoll: opt.usbPoll, discProbe: opt.discProbe, discPoll: opt.discPoll, discDevice: opt.discDevice, discCheckMs: opt.discCheckMs, mpv: opt.mpv, retroarch: opt.retroarch, lookup: opt.lookup } });
   S.maison = MA;
 
@@ -641,6 +646,7 @@ function createServer(opt = {}) {
     // un invité regarde et joue, mais ne pilote pas la TV et ne change pas les réglages de la maison
     // un invité regarde et joue : une liste fermée d'adresses (tout le reste est refusé, même ce qui sera ajouté plus tard)
     if (W.guest && !guestAllowed(p, req.method)) return send(res, 403, { ok: false, err: "Réservé à la maison (accès invité)." });
+    if ((await SG.route(req, res, p, url, W, { send })) !== false) return;
     if ((await OSR.route(req, res, p, url, W)) !== false) return;
     if (await PR.route(p, req, res, W, { body, send, url })) return;
     if (await TEL.route(p, req, res, W, { body, send, url })) return;
@@ -948,7 +954,7 @@ function createServer(opt = {}) {
         w.on("error", () => {}); watchers.push(w); } catch (_) {}
     }
   }
-  S.stop = async () => { clearTimeout(watchT); watchers.forEach((w) => { try { w.close(); } catch (_) {} }); if (ficheRetry) clearTimeout(ficheRetry); MA.stop(); clearInterval(roomSweep); clearInterval(ficheTimer); OSR.stop(); TEL.stop(); await stopPlayer(); for (const c of S.clients) { try { c.end(); } catch (_) {} } await new Promise((r) => server.close(r)); };
+  S.stop = async () => { clearTimeout(watchT); SG.stop(); watchers.forEach((w) => { try { w.close(); } catch (_) {} }); if (ficheRetry) clearTimeout(ficheRetry); MA.stop(); clearInterval(roomSweep); clearInterval(ficheTimer); OSR.stop(); TEL.stop(); await stopPlayer(); for (const c of S.clients) { try { c.end(); } catch (_) {} } await new Promise((r) => server.close(r)); };
   return S;
 }
 

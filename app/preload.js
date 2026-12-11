@@ -11,6 +11,10 @@ contextBridge.exposeInMainWorld("gamebox", {
   surModule: (cb) => { if (typeof cb === "function") ipcRenderer.on("gbx:module-etat", (e, s) => cb(String(s))); },
   // après un plantage du module : le relancer en mode simplifié (rendu compatible, qualité économie)
   moduleSimple: (on) => ipcRenderer.invoke("gbx:module-simple", !!on),
+  // « Signaler un problème » : capture de la fenêtre ; rapports laissés par le module (plantage, signalements en attente)
+  capture: () => ipcRenderer.invoke("gbx:capture"),
+  rapports: () => ipcRenderer.invoke("gbx:rapports"),
+  rapportsVus: (noms) => ipcRenderer.invoke("gbx:rapports-vus", Array.isArray(noms) ? noms.map(String) : []),
   // « Quitter Rembobine »
   quit: () => ipcRenderer.invoke("gbx:quit"),
   tvOn: () => ipcRenderer.invoke("gbx:tvOn"),

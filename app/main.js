@@ -154,6 +154,36 @@ ipcMain.handle("gbx:module-lancer", async (e, args, maison) => {
   if (!r.ok && r.quick && MODW.broken()) return MOD.launch(args, maison);
   return r;
 });
+// « Signaler un problème » : capture de la fenêtre (réduite, JPEG), et ce que le module a laissé pour la page
+// (rapport de plantage, signalements faits dans le module quand le serveur ne répondait pas, fin de son journal)
+ipcMain.handle("gbx:capture", async () => {
+  try {
+    if (!win || win.isDestroyed()) return "";
+    let img = await win.webContents.capturePage();
+    const sz = img.getSize(); if (!sz.width) return "";
+    if (sz.width > 1280) img = img.resize({ width: 1280, quality: "good" });
+    return "data:image/jpeg;base64," + img.toJPEG(72).toString("base64");
+  } catch (_) { return ""; }
+});
+const RAPPORT_NOM = /^[\w.-]{1,80}\.json$/;
+ipcMain.handle("gbx:rapports", () => {
+  const d = MOD.dossier(), r = { plantage: null, attente: [], journal: [] };
+  try { const f = path.join(d, "dernier-plantage.txt"), st = fs.statSync(f); if (st.size < 4e6) r.plantage = { t: st.mtimeMs, texte: fs.readFileSync(f, "utf8").slice(-120000) }; } catch (_) {}
+  try {
+    const sd = path.join(d, "signalements");
+    for (const n of fs.readdirSync(sd).filter((x) => RAPPORT_NOM.test(x)).sort().slice(0, 10)) {
+      try { const f = path.join(sd, n); if (fs.statSync(f).size < 3e6) r.attente.push({ nom: n, data: fs.readFileSync(f, "utf8") }); } catch (_) {}
+    }
+  } catch (_) {}
+  try { r.journal = MOD.journal(60); } catch (_) {}
+  return r;
+});
+// la page a rangé ces signalements sur le serveur : on les retire du dossier d'échange
+ipcMain.handle("gbx:rapports-vus", (e, noms) => {
+  const sd = path.join(MOD.dossier(), "signalements"); let n = 0;
+  for (const x of Array.isArray(noms) ? noms.slice(0, 20) : []) if (typeof x === "string" && RAPPORT_NOM.test(x)) { try { fs.unlinkSync(path.join(sd, x)); n++; } catch (_) {} }
+  return n;
+});
 // « Quitter Rembobine » (menu du logiciel, ou menu du module)
 ipcMain.handle("gbx:quit", () => { setTimeout(() => app.quit(), 50); return true; });
 

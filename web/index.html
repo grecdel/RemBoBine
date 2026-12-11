@@ -402,6 +402,29 @@
   /* télécommande (téléphone) */
   .rcbtn { background: #e8a33d !important; color: #1a1206 !important; border-color: #e8a33d !important; }
   #rcRoot { position: fixed; inset: 0; z-index: 2147482000; background: #0d0e12; color: #f1ece4; font-family: Inter, system-ui, sans-serif; overflow: hidden; touch-action: manipulation; }
+  /* Signaler un problème (fenêtre, Paramètres → Mes signalements) */
+  #sgDlg { position: fixed; inset: 0; z-index: 2147483000; background: #000a; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #sgDlg[hidden] { display: none; }
+  #sgDlg .sg-in { background: var(--surface, #17181f); color: var(--fg, #f1ece4); border: 1px solid var(--line, #2c2d38); border-radius: 12px; padding: 18px 18px 14px; width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow: auto; box-shadow: 0 20px 60px #0009; font-family: Inter, system-ui, sans-serif; }
+  #sgDlg h2 { margin: 0 0 6px; font-size: 1.25rem; }
+  #sgDlg .sg-aide, #sgDlg .sg-note { margin: 0 0 10px; color: var(--muted, #b9b3aa); font-size: .92rem; }
+  #sgDlg .sg-lab { display: block; font-weight: 600; margin: 4px 0; }
+  #sgDlg textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 1rem; padding: 10px; border-radius: 8px; border: 1px solid var(--line, #2c2d38); background: var(--bg, #0d0e12); color: inherit; resize: vertical; display: block; margin-bottom: 10px; }
+  #sgDlg .sg-cap { display: flex; align-items: center; gap: 10px; margin: 10px 0; cursor: pointer; }
+  #sgDlg .sg-cap img { width: 132px; max-height: 90px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line, #2c2d38); }
+  #sgDlg .sg-det { margin: 8px 0; font-size: .9rem; color: var(--muted, #b9b3aa); } #sgDlg .sg-det ul { margin: 6px 0 0 18px; padding: 0; }
+  #sgDlg .sg-msg { min-height: 1.2em; margin: 6px 0; color: var(--accent, #ff4a3d); }
+  #sgDlg .sg-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; } #sgDlg .sg-btns .btn { min-height: 44px; }
+  .snav .ssignal { margin-top: 18px; border-top: 1px solid #ffffff1f; padding-top: 12px; }
+  .snav .ssignal + .squit { margin-top: 4px; border-top: 0; padding-top: 0; }
+  #sgBox .sg-it { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 8px 0; }
+  #sgBox .sg-it-h { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; } #sgBox .sg-it small { display: block; color: var(--muted); margin: 4px 0; overflow-wrap: anywhere; }
+  #sgBox .sg-badge { font-size: .75rem; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: #ffb02033; color: #ffc860; white-space: nowrap; }
+  #sgBox .sg-envoye { background: #3d8bff33; color: #8fb9ff; } #sgBox .sg-corrige { background: #2fbf7133; color: #6fe0a4; } #sgBox .sg-attente { background: #ffffff1f; color: var(--muted); }
+  #sgBox .sg-sel { display: inline-flex; gap: 6px; align-items: center; } #sgBox .sg-lien { display: inline-block; margin: 2px 0 6px; }
+  #sgBox .sg-img { max-width: 100%; border-radius: 6px; margin: 8px 0; } #sgBox .sg-pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; max-height: 360px; overflow: auto; background: #0003; padding: 8px; border-radius: 6px; }
+  #sgBox .sg-ok, #sgBox .sg-msg { color: var(--accent); } #sgBox .sg-aide-gh ol { padding-left: 20px; } #sgBox .sg-aide-gh li { margin: 6px 0; }
+  #sgBox .gxin { width: 100%; max-width: 340px; box-sizing: border-box; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 7px 10px; }
   #rcRoot button { font-family: inherit; cursor: pointer; }
   .rc-in { position: relative; height: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; }
   .rc-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px 8px; gap: 10px; }
@@ -3089,6 +3112,9 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
     ] },
     { id: "about", title: "À propos", intro: "Version de Rembobine, sa licence, et les logiciels livrés avec lui (crédits et licences).", fields: [
       { type: "custom", id: "about" }
+    ] },
+    { id: "signal", title: "Mes signalements", intro: "Les problèmes signalés depuis la page, la télécommande ou le module : rangés sur le serveur de la maison, à copier ou télécharger, et envoyés tout seuls si tu le souhaites.", fields: [
+      { type: "custom", id: "signal" }
     ] }
   ];
 
@@ -4198,6 +4224,7 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
   }
   function customHtml(id) {
     if (id === "about") return osAboutHtml();
+    if (id === "signal") return sgHtml();
     return id === "pads" ? padsHtml() : id === "keys" ? keysHtml() : id === "quality" ? qualityHtml() : id === "sync" ? syncHtml() : id === "profiles" ? profilesHtml() : id === "stats" ? statsHtml() : id === "emus" ? emusHtml() : id === "eggtest" ? `<div class="frow"><div class="fl"><label for="eggPick">Voir une surprise maintenant</label></div><div class="fc"><select id="eggPick">${EGGS.filter(([, l]) => !l.startsWith("Halloween")).map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}</select><button class="btn" type="button" id="eggGo">Voir</button></div></div>` : id === "codecs" ? codecsHtml() : id === "saves" ? savesHtml() : id === "devices" ? devicesHtml() : configHtml();
   }
 
@@ -4206,7 +4233,7 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
     const old = keepScroll ? $("spanel").querySelector(".scontent")?.scrollTop : 0;
     $("spanel").innerHTML = `
       <button class="x" type="button" id="sclose" aria-label="Fermer les paramètres">×</button>
-      <nav class="snav" aria-label="Catégories de paramètres"><h2>Paramètres</h2>${SETTINGS.map(s => `<button type="button" data-stab="${s.id}" aria-selected="${s.id === sec.id}">${esc(s.title)}</button>`).join("")}${window.gamebox && window.gamebox.quit ? `<button type="button" class="squit" data-quitapp="1">⏻ Quitter Rembobine</button>` : ""}</nav>
+      <nav class="snav" aria-label="Catégories de paramètres"><h2>Paramètres</h2>${SETTINGS.map(s => `<button type="button" data-stab="${s.id}" aria-selected="${s.id === sec.id}">${esc(s.title)}</button>`).join("")}<button type="button" class="ssignal" data-sg-ouvrir="page">⚑ Signaler un problème</button>${window.gamebox && window.gamebox.quit ? `<button type="button" class="squit" data-quitapp="1">⏻ Quitter Rembobine</button>` : ""}</nav>
       <div class="scontent"><h3>${esc(sec.title)}</h3><p class="intro">${esc(sec.intro)}</p>
         <p class="proto">Prototype : les réglages sont enregistrés dans ce navigateur. Ceux marqués « actif ici » s'appliquent déjà, les autres seront lus par l'application Linux.</p>
         ${sec.fields.map(fieldHtml).join("")}</div>`;
@@ -18449,6 +18476,267 @@ FETES2D["saison:halloween"] = (() => {
   function rcSay(t) { RCM.msg = t; clearTimeout(RCM.msgT); RCM.msgT = setTimeout(() => { RCM.msg = ""; rcRender(); }, 2400); rcRender(); }
   function rcBuzz() { try { if (C("rcVibrate", true) && navigator.vibrate) navigator.vibrate(30); } catch (_) {} }
 
+  // ---------- Signaler un problème ----------
+  // Bouton en bas des Paramètres, dans la télécommande (et touche F8) : une phrase, le reste est joint tout seul
+  // (capture de l'écran quand l'appli sait la faire, version, appareil, mémoire, profil, époque, réglages utiles,
+  // dernières lignes des journaux de la page, du serveur et du module). Rangé sur le serveur de la maison
+  // (/api/signalements) ; sans serveur, gardé sur cet appareil et envoyé plus tard. Après un plantage (module, page),
+  // « Envoyer le rapport ? » au démarrage suivant. Paramètres → Mes signalements : liste, états, copier, télécharger,
+  // et l'envoi automatique facultatif vers un dépôt GitHub de l'utilisateur (sa clé reste sur le serveur).
+  const SG = { log: [], attente: [], liste: null, gh: null, ouvert: false, voir: null, msg: "", ghMsg: "", journalModule: [] };
+  const SG_ATT = "rbbSignalAttente", SG_JP = "rbbJournalPage", SG_SESS = "rbbSessionPage", SG_PL = "rbbPlantageVu";
+  const sgLs = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (_) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } } };
+  // journal de la page : erreurs et avertissements (120 lignes, les 40 dernières gardées pour le démarrage suivant)
+  (function sgJournal() {
+    let tGarde = 0;
+    const note = (niv, a) => {
+      const m = Array.from(a).map((x) => { try { return x instanceof Error ? (x.stack || x.message) : typeof x === "object" ? JSON.stringify(x) : String(x); } catch (_) { return String(x); } }).join(" ").replace(/\s+/g, " ").slice(0, 300);
+      SG.log.push(`${new Date().toTimeString().slice(0, 8)} ${niv} ${m}`); if (SG.log.length > 120) SG.log.splice(0, SG.log.length - 120);
+      if (niv === "erreur") { const s = sgLs.get(SG_SESS, null); if (s && !s.propre) { s.erreurs = (s.erreurs || 0) + 1; sgLs.set(SG_SESS, s); } }
+      clearTimeout(tGarde); tGarde = setTimeout(() => sgLs.set(SG_JP, SG.log.slice(-40)), 400);
+    };
+    const e0 = console.error, w0 = console.warn;
+    console.error = function () { try { note("erreur", arguments); } catch (_) {} return e0.apply(console, arguments); };
+    console.warn = function () { try { note("attention", arguments); } catch (_) {} return w0.apply(console, arguments); };
+    window.addEventListener("error", (e) => note("erreur", [e.message + (e.filename ? ` (${String(e.filename).split("/").pop()}:${e.lineno})` : "")]));
+    window.addEventListener("unhandledrejection", (e) => note("erreur", ["promesse : ", e.reason]));
+    // la page s'est-elle fermée proprement la fois d'avant ? (sinon, avec des erreurs : on proposera le rapport)
+    SG.avant = sgLs.get(SG_SESS, null); SG.journalAvant = sgLs.get(SG_JP, []);
+    sgLs.set(SG_SESS, { t: Date.now(), propre: false, erreurs: 0 });
+    window.addEventListener("pagehide", () => { const s = sgLs.get(SG_SESS, {}); s.propre = true; sgLs.set(SG_SESS, s); });
+  })();
+
+  const sgAppli = () => window.gamebox && window.gamebox.android ? "appli Android" : window.gamebox && window.gamebox.app ? "appli de bureau" : "navigateur";
+  async function sgContexte(source) {
+    const c = { appareil: sgAppli(), source };
+    try { if (window.gamebox && window.gamebox.info) { const i = await window.gamebox.info(); if (i) { c.version = i.build || i.version || ""; if (i.platform) c.plateforme = `${i.platform}${i.arch ? " " + i.arch : ""}`; } } } catch (_) {}
+    if (!c.version && GBX.info && GBX.info.version) c.version = GBX.info.version;
+    c.navigateur = navigator.userAgent.slice(0, 220);
+    c.ecran = `${innerWidth}×${innerHeight} (×${devicePixelRatio || 1})`;
+    const mem = []; if (navigator.deviceMemory) mem.push(`${navigator.deviceMemory} Go sur l'appareil`);
+    try { if (performance.memory) mem.push(`${Math.round(performance.memory.usedJSHeapSize / 1048576)} Mo pour la page`); } catch (_) {}
+    if (mem.length) c.memoire = mem.join(", ");
+    try { const p = profile(); if (p) c.profil = p.name || p.id; } catch (_) {}
+    c.epoque = C("salonEra", "Aujourd'hui"); c.onglet = state.tab; c.langue = navigator.language || "";
+    c.serveur = GBX.base ? (GBX.local ? "sur cette machine" : "relié") + (GBX.info && GBX.info.name ? ` (${GBX.info.name})` : "") : "aucun";
+    // réglages utiles : les choix simples, sans rien de personnel (noms, adresses, clés, codes, chemins)
+    const r = {};
+    for (const [k, v] of Object.entries(state.cfg || {})) {
+      if (Object.keys(r).length >= 60 || /nom|name|anniv|mail|pin|pass|tok|key|secret|cle|addr|url|user|path|dir|folder|chemin|card|roms|ip/i.test(k)) continue;
+      if (typeof v === "boolean" || typeof v === "number" || (typeof v === "string" && v.length <= 40)) r[k] = v;
+    }
+    c.reglages = r;
+    return c;
+  }
+  // capture de l'écran (appli de bureau, appli Android) ; ce qui est caché le temps de la prendre (le panneau des réglages)
+  async function sgCapture(cacher) {
+    const g = window.gamebox; if (!g || typeof g.capture !== "function") return "";
+    const caches = (cacher || []).filter((el) => el && !el.hidden); caches.forEach((el) => { el.style.visibility = "hidden"; });
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); await new Promise((r) => setTimeout(r, 120));
+    let u = ""; try { u = await g.capture(); } catch (_) {}
+    caches.forEach((el) => { el.style.visibility = ""; });
+    return typeof u === "string" && /^data:image\/(jpeg|webp);base64,/.test(u) ? u : "";
+  }
+  async function sgJournalModule() { try { if (window.gamebox && window.gamebox.rapports) { const r = await window.gamebox.rapports(); return (r && r.journal) || []; } } catch (_) {} return []; }
+
+  // ---- envoi au serveur, sinon gardé sur cet appareil
+  async function sgServeur() { try { if (!GBX.base) await gbxFind(); } catch (_) {} return !!(GBX.base && GBX.info && (GBX.info.paired || GBX.local)); }
+  async function sgPoster(p) { const r = await gbx("/api/signalements", p, 30000); if (!r || !r.ok) throw new Error((r && r.err) || "refusé"); return r; }
+  function sgGarder(p) {
+    const a = sgLs.get(SG_ATT, []); a.push(p); while (a.length > 8) a.shift();
+    if (!sgLs.set(SG_ATT, a)) { a.forEach((x) => { x.capture = ""; }); while (a.length && !sgLs.set(SG_ATT, a)) a.shift(); }
+  }
+  async function sgEnvoyer(p) {
+    if (await sgServeur()) { try { await sgPoster(p); return "serveur"; } catch (e) { if (/trop gros|illisible|phrase/i.test(e.message)) throw e; } }
+    sgGarder(p); return "ici";
+  }
+  let sgVidage = false;
+  async function sgVider() {
+    if (sgVidage) return; sgVidage = true;
+    try {
+      // ce que le module a laissé (signalements faits sans serveur)
+      try {
+        if (window.gamebox && window.gamebox.rapports) {
+          const r = await window.gamebox.rapports(), vus = [];
+          for (const x of (r && r.attente) || []) { try { const p = JSON.parse(x.data); if (p && typeof p === "object") { p.source = "module"; if (!p.contexte) p.contexte = {}; p.contexte.appareil = p.contexte.appareil || sgAppli(); await sgEnvoyer(p); } } catch (_) {} vus.push(x.nom); }
+          if (vus.length) await window.gamebox.rapportsVus(vus);
+        }
+      } catch (_) {}
+      const a = sgLs.get(SG_ATT, []); if (!a.length || !(await sgServeur())) return;
+      const reste = [];
+      for (const p of a) { try { await sgPoster(p); } catch (_) { reste.push(p); } }
+      sgLs.set(SG_ATT, reste);
+      if (a.length > reste.length) { toast(`${a.length - reste.length} signalement(s) envoyé(s) au serveur de la maison.`); if (state.stab === "signal" && !$("sscrim").hidden) sgCharger(); }
+    } finally { sgVidage = false; }
+  }
+  setTimeout(() => { sgVider().catch(() => {}); sgPlantages().catch(() => {}); }, 8000);
+  setInterval(() => { if (!document.hidden) sgVider().catch(() => {}); }, 180000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => sgPlantages().catch(() => {}), 1500); });
+
+  // ---- après un plantage : « Envoyer le rapport ? » (module : rapport de l'appli ; page : fermée sans le dire, avec des erreurs)
+  async function sgPlantages() {
+    if (SG.ouvert) return;
+    let r = null; try { if (window.gamebox && window.gamebox.rapports) r = await window.gamebox.rapports(); } catch (_) {}
+    const vu = Number(sgLs.get(SG_PL, 0)) || 0;
+    if (r && r.plantage && r.plantage.t > vu && Date.now() - r.plantage.t < 7 * 86400000) {
+      return sgOuvrir({ source: "plantage", plantage: r.plantage.texte, plantageT: r.plantage.t, phrase: "Le module s'est fermé tout seul", journalModule: r.journal || [] });
+    }
+    const av = SG.avant; SG.avant = null;
+    if (av && !av.propre && av.erreurs > 0 && Date.now() - av.t < 2 * 86400000) {
+      return sgOuvrir({ source: "plantage", plantage: ["La page de Rembobine s'est fermée sans prévenir.", ...(SG.journalAvant || [])].join("\n"), phrase: "La page s'est fermée ou a planté" });
+    }
+  }
+
+  // ---- la fenêtre « Signaler un problème »
+  async function sgOuvrir(o = {}) {
+    if (SG.ouvert) return; SG.ouvert = true;
+    const source = o.source || "page";
+    const capture = source === "plantage" ? "" : await sgCapture(o.cacher || []);
+    let dlg = $("sgDlg"); if (!dlg) { dlg = document.createElement("div"); dlg.id = "sgDlg"; dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-labelledby", "sgTitre"); document.body.appendChild(dlg); }
+    const crash = source === "plantage";
+    SG.cur = { source, capture, plantage: o.plantage || "", plantageT: o.plantageT || 0, journalModule: o.journalModule || null };
+    dlg.innerHTML = `<div class="sg-in">
+      <h2 id="sgTitre">${crash ? "Rembobine s'est fermé de façon inattendue" : "Signaler un problème"}</h2>
+      <p class="sg-aide">${crash ? "Un rapport a été préparé. Veux-tu l'envoyer ? Tu peux ajouter une phrase pour dire ce que tu faisais." : "Dis en une phrase ce qui ne va pas. Le reste est joint tout seul."}</p>
+      <label class="sg-lab" for="sgPhrase">${crash ? "Ce que je faisais (facultatif)" : "Qu'est-ce qui ne va pas ?"}</label>
+      <textarea id="sgPhrase" rows="3" maxlength="300" placeholder="${crash ? "Par exemple : je regardais un film" : "Par exemple : le film s'arrête au bout de 10 minutes"}">${esc(o.phrase && !crash ? o.phrase : "")}</textarea>
+      ${capture ? `<label class="sg-cap"><input type="checkbox" id="sgAvecCap" checked><img src="${capture}" alt="Capture de l'écran qui sera jointe"><span>Joindre cette capture de l'écran</span></label>` : crash ? "" : `<p class="sg-note">Pas de capture de l'écran possible ici (seulement dans l'appli).</p>`}
+      <details class="sg-det"><summary>Ce qui est joint automatiquement</summary><ul>
+        <li>la version de Rembobine, l'appareil, l'écran et la mémoire</li><li>le profil, l'époque du salon et les réglages simples (jamais les noms, adresses, codes ni clés)</li>
+        <li>les dernières lignes des journaux (page, serveur de la maison${window.gamebox && window.gamebox.app ? ", module" : ""})</li>${crash ? "<li>le rapport de plantage</li>" : ""}</ul></details>
+      <p class="sg-msg" id="sgMsg" role="status"></p>
+      <div class="sg-btns"><button type="button" class="btn" data-sg="fermer">${crash ? "Plus tard" : "Annuler"}</button>${crash ? `<button type="button" class="btn" data-sg="ignorer">Ne pas l'envoyer</button>` : ""}<button type="button" class="btn primary" data-sg="envoyer">${crash ? "Envoyer le rapport" : "Envoyer"}</button></div></div>`;
+    dlg.hidden = false;
+    setTimeout(() => { const t = $("sgPhrase"); if (t) t.focus(); }, 30);
+  }
+  function sgFermer() { const d = $("sgDlg"); if (d) { d.hidden = true; d.innerHTML = ""; } SG.ouvert = false; SG.cur = null; }
+  async function sgValider() {
+    const cur = SG.cur; if (!cur) return;
+    const phrase = ($("sgPhrase").value || "").trim(), m = $("sgMsg");
+    if (!phrase && cur.source !== "plantage") { m.textContent = "Écris d'abord une petite phrase."; $("sgPhrase").focus(); return; }
+    const b = document.querySelector('#sgDlg [data-sg="envoyer"]'); if (b) b.disabled = true; m.textContent = "Envoi…";
+    const p = { t: Date.now(), phrase: phrase || (cur.source === "plantage" ? "Rapport de plantage" : ""), source: cur.source, contexte: await sgContexte(cur.source),
+      journaux: { page: SG.log.slice(-60), module: cur.journalModule || await sgJournalModule() }, plantage: cur.plantage || "",
+      capture: cur.capture && $("sgAvecCap") && $("sgAvecCap").checked ? cur.capture : "" };
+    try {
+      const ou = await sgEnvoyer(p);
+      if (cur.plantageT) sgLs.set(SG_PL, cur.plantageT);
+      sgFermer();
+      toast(ou === "serveur" ? "Merci ! Le signalement est rangé sur le serveur de la maison (Paramètres → Mes signalements)." : "Merci ! Pas de serveur de la maison pour l'instant : le signalement est gardé ici et partira tout seul plus tard.");
+      if (state.stab === "signal" && !$("sscrim").hidden) sgCharger();
+    } catch (e) { m.textContent = "Envoi impossible : " + e.message; if (b) b.disabled = false; }
+  }
+  document.addEventListener("click", (e) => {
+    const o = e.target.closest && e.target.closest("[data-sg-ouvrir]");
+    if (o) { e.preventDefault(); e.stopPropagation(); const src = o.dataset.sgOuvrir === "telecommande" ? "telecommande" : "page"; sgOuvrir({ source: src, cacher: src === "page" ? [$("sscrim")] : [] }); return; }
+    const a = e.target.closest && e.target.closest("#sgDlg [data-sg]"); if (!a) return;
+    e.preventDefault(); e.stopPropagation();
+    if (a.dataset.sg === "fermer") sgFermer();
+    else if (a.dataset.sg === "ignorer") { if (SG.cur && SG.cur.plantageT) sgLs.set(SG_PL, SG.cur.plantageT); sgFermer(); }
+    else if (a.dataset.sg === "envoyer") sgValider();
+  }, true);
+  window.addEventListener("keydown", (e) => {
+    if (SG.ouvert) { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); sgFermer(); } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sgValider(); } else e.stopPropagation(); return; }
+    if (e.key === "F8" && !e.repeat) { e.preventDefault(); sgOuvrir({ source: "page" }); }
+  }, true);
+  window.rbbSignaler = (o) => sgOuvrir(o || {});
+
+  // ---- Paramètres → Mes signalements
+  const SG_ETAT = { nouveau: "Nouveau", envoye: "Envoyé", corrige: "Corrigé" };
+  function sgHtml() { setTimeout(sgCharger, 0); return `<div id="sgBox">${sgBoxHtml()}</div>`; }
+  async function sgCharger() {
+    SG.attente = sgLs.get(SG_ATT, []);
+    if (await sgServeur()) { try { const r = await gbx("/api/signalements"); SG.liste = r.items || []; SG.gh = r.github || null; } catch (e) { SG.liste = []; SG.err = e.pair ? "Cet appareil n'est pas relié au serveur de la maison." : "Serveur injoignable."; } }
+    else { SG.liste = []; SG.gh = null; }
+    const b = $("sgBox"); if (b) b.innerHTML = sgBoxHtml();
+  }
+  function sgBoxHtml() {
+    const L = SG.liste, att = SG.attente || [], srv = !!(GBX.base && GBX.info);
+    const item = (e) => `<div class="sg-it${SG.voir === e.id ? " on" : ""}"><div class="sg-it-h"><span class="sg-badge sg-${e.etat}">${SG_ETAT[e.etat] || e.etat}</span><b>${esc(e.phrase)}</b></div>
+      <small>${esc(new Date(e.t).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }))} · ${esc(e.resume || "")}${e.capture ? " · avec capture" : ""}${e.envoi && e.envoi.ok === false ? ` · envoi automatique : ${esc(e.envoi.erreur || "à refaire")}` : ""}</small>
+      ${e.lien ? `<a class="sg-lien" href="${esc(e.lien)}" target="_blank" rel="noopener">Voir la fiche sur GitHub</a>` : ""}
+      <div class="row-btns"><button type="button" class="btn" data-sgl="voir" data-v="${esc(e.id)}">${SG.voir === e.id ? "Masquer" : "Voir"}</button>
+        <label class="sg-sel">État <select data-sgl="etat" data-v="${esc(e.id)}">${Object.entries(SG_ETAT).map(([k, l]) => `<option value="${k}"${k === e.etat ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+        <button type="button" class="btn" data-sgl="suppr" data-v="${esc(e.id)}">Supprimer</button></div>
+      ${SG.voir === e.id ? `<div class="sg-voir" id="sgVoir">Chargement…</div>` : ""}</div>`;
+    return `<div class="row-btns"><button type="button" class="btn primary" data-sg-ouvrir="page">⚑ Signaler un problème</button>
+        <button type="button" class="btn" data-sgl="copier"${(L && L.length) || att.length ? "" : " disabled"}>Tout copier</button>
+        <button type="button" class="btn" data-sgl="archive"${L && L.length ? "" : " disabled"}>Télécharger</button></div>
+      <p class="help">« Tout copier » met le texte de tous les signalements dans le presse-papiers (sans les images), prêt à coller dans une conversation. « Télécharger » donne une archive avec les textes et les captures. Raccourci : touche F8.</p>
+      ${SG.msg ? `<p class="sg-ok" role="status">${esc(SG.msg)}</p>` : ""}
+      ${att.length ? `<h4 class="fh">Gardés sur cet appareil (${att.length})</h4><p class="help">Pas encore arrivés au serveur de la maison : ils partiront tout seuls dès qu'il répondra.</p>${att.map((p) => `<div class="sg-it"><div class="sg-it-h"><span class="sg-badge sg-attente">En attente</span><b>${esc(p.phrase || "")}</b></div><small>${esc(new Date(p.t).toLocaleString("fr-FR"))}</small></div>`).join("")}<div class="row-btns"><button type="button" class="btn" data-sgl="vider">Envoyer au serveur maintenant</button></div>` : ""}
+      <h4 class="fh">Sur le serveur de la maison</h4>
+      ${!srv ? `<p class="help">${esc(SG.err || "Pas de serveur de la maison relié à cet appareil.")}</p>` : L === null ? `<p class="help">Chargement…</p>` : L.length ? L.map(item).join("") : `<p class="help">Aucun signalement pour l'instant.</p>`}
+      ${srv ? sgGhHtml() : ""}`;
+  }
+  function sgGhHtml() {
+    const g = SG.gh || {}, es = g.essai;
+    return `<h4 class="fh">Envoi automatique des signalements</h4>
+      <p class="help">Facultatif. Chaque nouveau signalement devient une fiche (« issue ») dans un dépôt GitHub à toi ; ses captures sont rangées dans ce dépôt (branche « signalements »). La clé reste sur le serveur de la maison : elle n'est jamais montrée en entier, ni écrite dans un journal ou un rapport.</p>
+      <div class="frow"><div class="fl"><label for="sgDepot">Dépôt</label><small class="help">Sous la forme moi/mon-depot</small></div><div class="fc"><input class="gxin" id="sgDepot" value="${esc(g.depot || "")}" placeholder="moi/mon-depot" autocomplete="off" spellcheck="false"></div></div>
+      <div class="frow"><div class="fl"><label for="sgCle">Clé GitHub</label><small class="help">${g.aCle ? `Enregistrée : ${esc(g.cle)}. Laisse vide pour la garder.` : "Colle ici la clé créée sur github.com (voir l'aide ci-dessous)."}</small></div><div class="fc"><input class="gxin" id="sgCle" type="password" value="" placeholder="github_pat_…" autocomplete="off" spellcheck="false"></div></div>
+      <div class="frow"><div class="fl"><label for="sgActif">Envoi automatique des signalements</label><small class="help">${g.attente ? `${g.attente} signalement(s) « nouveau » à envoyer.` : "Rien en attente."}${g.pause ? ` En pause jusqu'à ${esc(new Date(g.pause).toLocaleTimeString("fr-FR"))} (limite de GitHub).` : ""}</small></div><div class="fc"><input type="checkbox" id="sgActif"${g.actif ? " checked" : ""}${g.aCle ? "" : " disabled"}></div></div>
+      <div class="row-btns"><button type="button" class="btn primary" data-sgl="ghSave">Enregistrer</button><button type="button" class="btn" data-sgl="ghEssai"${g.aCle ? "" : " disabled"}>Essayer l'envoi</button>
+        <button type="button" class="btn" data-sgl="ghGo"${g.actif && g.attente ? "" : " disabled"}>Envoyer maintenant</button><button type="button" class="btn" data-sgl="ghEff"${g.aCle || g.depot ? "" : " disabled"}>Effacer la clé</button></div>
+      ${SG.ghMsg ? `<p class="sg-msg" role="status">${esc(SG.ghMsg)}</p>` : g.erreur ? `<p class="sg-msg">${esc(g.erreur)}</p>` : es ? `<p class="sg-msg">Dernier essai (${esc(new Date(es.t).toLocaleString("fr-FR"))}) : ${es.ok ? "tout est bon ✓" : esc(es.err || "échec")}</p>` : ""}
+      <details class="sg-aide-gh" id="sgAideGh"${g.aCle ? "" : " open"}><summary>Comment créer la clé (5 minutes, une seule fois)</summary><ol>
+        <li>Sur <b>github.com</b>, connecte-toi. Si tu n'as pas encore de dépôt pour les signalements : bouton <b>+</b> en haut à droite → <b>New repository</b>, donne-lui un nom, choisis <b>Private</b>, coche <b>Add a README file</b>, puis <b>Create repository</b>.</li>
+        <li>Clique sur ta photo (en haut à droite) → <b>Settings</b> → tout en bas à gauche <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b>.</li>
+        <li><b>Token name</b> : « Rembobine signalements ». <b>Expiration</b> : un an par exemple (tu referas une clé à ce moment-là).</li>
+        <li><b>Repository access</b> : choisis <b>Only select repositories</b>, puis ton dépôt des signalements, et lui seul.</li>
+        <li><b>Permissions</b> → <b>Repository permissions</b> : <b>Issues</b> → <b>Read and write</b> ; <b>Contents</b> → <b>Read and write</b>. Ne touche pas au reste.</li>
+        <li>Tout en bas : <b>Generate token</b>. Copie la clé affichée (elle commence par <code>github_pat_</code> ; GitHub ne la montre qu'une fois).</li>
+        <li>Ici : écris le nom du dépôt (moi/mon-depot), colle la clé, <b>Enregistrer</b>, puis <b>Essayer l'envoi</b> (rien n'est créé pendant l'essai). Coche enfin <b>Envoi automatique des signalements</b>.</li>
+      </ol><p class="help">Ne colle jamais cette clé ailleurs (conversation, message, fichier). Pour l'arrêter : « Effacer la clé » ici, et sur github.com tu peux aussi la supprimer (même page, bouton Delete).</p></details>`;
+  }
+  async function sgCopier(t) {
+    try { await navigator.clipboard.writeText(t); return true; } catch (_) {}
+    const ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch (_) {} ta.remove(); return ok;
+  }
+  async function sgBrut(p) { const t = gbxTok(); const r = await remoteFetch(GBX.base + p, { headers: t ? { Authorization: "Bearer " + t } : {} }, 30000); if (!r.ok) throw new Error("réponse " + r.status); return r; }
+  function sgLocalTexte(att) { return att.map((p, i) => `${i + 1}. [en attente sur cet appareil] ${p.phrase} — ${new Date(p.t).toLocaleString("fr-FR")}\nAppareil : ${Object.entries(p.contexte || {}).filter(([k]) => k !== "reglages").map(([k, v]) => k + " : " + v).join(" · ")}\n${(p.journaux && p.journaux.page || []).slice(-20).join("\n")}${p.plantage ? "\n" + String(p.plantage).split("\n").slice(-40).join("\n") : ""}`).join("\n\n"); }
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest && e.target.closest("[data-sgl]"); if (!b || b.tagName === "SELECT") return;
+    e.preventDefault(); const k = b.dataset.sgl, v = b.dataset.v; SG.msg = ""; SG.ghMsg = "";
+    const re = () => { const x = $("sgBox"); if (x) x.innerHTML = sgBoxHtml(); };
+    try {
+      if (k === "voir") { SG.voir = SG.voir === v ? null : v; re(); if (SG.voir) sgVoir(v); return; }
+      if (k === "suppr") { if (!confirm("Supprimer ce signalement ?")) return; await gbx("/api/signalements/" + v, { action: "supprimer" }); return sgCharger(); }
+      if (k === "vider") { await sgVider(); return sgCharger(); }
+      if (k === "copier") {
+        let t = ""; if (GBX.base && SG.liste && SG.liste.length) t = await (await sgBrut("/api/signalements/texte")).text();
+        const att = sgLs.get(SG_ATT, []); if (att.length) t += (t ? "\n\n" : "") + "Gardés sur l'appareil, pas encore sur le serveur :\n" + sgLocalTexte(att);
+        SG.msg = (await sgCopier(t)) ? "Copié ! Tu peux le coller dans une conversation." : "La copie n'a pas marché sur cet appareil."; return re();
+      }
+      if (k === "archive") {
+        const blob = await (await sgBrut("/api/signalements/archive")).blob(), nom = `signalements-rembobine-${new Date().toISOString().slice(0, 10)}.tar.gz`;
+        try { const dl = await window.claude?.use?.("downloads"); if (dl) { await dl.save({ filename: nom, data: blob }); return; } } catch (_) {}
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nom; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); return;
+      }
+      if (k === "ghSave") {
+        const cle = $("sgCle").value.trim(), body = { depot: $("sgDepot").value.trim(), actif: $("sgActif").checked }; if (cle) { body.cle = cle; body.actif = body.actif || false; }
+        const r = await gbx("/api/signalements/github", body); if (r.ok === false) SG.ghMsg = r.err || "Refusé."; else { SG.gh = r; SG.ghMsg = "Enregistré."; } return re();
+      }
+      if (k === "ghEssai") { SG.ghMsg = "Essai en cours…"; re(); const r = await gbx("/api/signalements/github", { action: "essai" }, 60000); SG.gh = r; const x = r.resultat || {}; SG.ghMsg = x.ok ? "Tout est bon ✓ : la clé ouvre ce dépôt, peut y déposer les captures et créer les fiches." : (x.err || "Échec."); return re(); }
+      if (k === "ghGo") { SG.ghMsg = "Envoi…"; re(); SG.gh = await gbx("/api/signalements/github", { action: "envoyer" }, 120000); return sgCharger(); }
+      if (k === "ghEff") { if (!confirm("Effacer la clé et le dépôt de l'envoi automatique ?")) return; SG.gh = await gbx("/api/signalements/github", { action: "effacer" }); SG.ghMsg = "Clé effacée du serveur. Tu peux aussi la supprimer sur github.com."; return re(); }
+    } catch (err) { SG.msg = "Impossible : " + err.message; re(); }
+  });
+  document.addEventListener("change", async (e) => {
+    const s = e.target.closest && e.target.closest('select[data-sgl="etat"]'); if (!s) return;
+    try { await gbx("/api/signalements/" + s.dataset.v, { etat: s.value }); sgCharger(); } catch (err) { toast("Impossible : " + err.message); }
+  });
+  async function sgVoir(id) {
+    const box = () => $("sgVoir");
+    try {
+      const r = await gbx("/api/signalements/" + id); if (!box()) return;
+      let img = "";
+      if (r.item && r.item.capture) { try { img = URL.createObjectURL(await (await sgBrut(`/api/signalements/${id}/capture`)).blob()); } catch (_) {} }
+      box().innerHTML = `${img ? `<img class="sg-img" src="${img}" alt="Capture jointe au signalement">` : ""}<pre class="sg-pre">${esc(r.texte || "")}</pre>`;
+    } catch (e) { if (box()) box().textContent = "Impossible de l'afficher : " + e.message; }
+  }
+
   function rcOpen() {
     if (RCM.open) return; RCM.open = true; RCM.tab = C("rcOpenPile", true) ? "pile" : "remote"; RCM.order = [];
     let el = $("rcRoot"); if (!el) { el = document.createElement("div"); el.id = "rcRoot"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Télécommande"); document.body.appendChild(el); rcWire(el); }
@@ -18494,7 +18782,7 @@ FETES2D["saison:halloween"] = (() => {
     const el = $("rcRoot"); if (!el || el.hidden) return;
     const name = (GBX.info && GBX.info.name) || "TV";
     const head = `<div class="rc-head"><div><b class="rc-logo">${NEON_R}<span class="nr-sr">Rembobine</span></b><small>Télécommande · ${GBX.base ? `<span class="rc-dot"></span>${esc(name)}` : "pas de TV reliée"}</small></div>
-      <div class="rc-hb">${RCM.tab === "pile" && GBX.info?.paired ? `<button type="button" class="rc-ib" data-rc="search" aria-label="Chercher">${RC_SVG.search}</button>` : ""}<button type="button" class="rc-ib" data-rc="close" aria-label="Fermer la télécommande">${RC_SVG.close}</button></div></div>`;
+      <div class="rc-hb">${RCM.tab === "pile" && GBX.info?.paired ? `<button type="button" class="rc-ib" data-rc="search" aria-label="Chercher">${RC_SVG.search}</button>` : ""}<button type="button" class="rc-ib" data-sg-ouvrir="telecommande" aria-label="Signaler un problème" title="Signaler un problème"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></button><button type="button" class="rc-ib" data-rc="close" aria-label="Fermer la télécommande">${RC_SVG.close}</button></div></div>`;
     let body = "";
     if (!GBX.base || !(GBX.info && GBX.info.paired)) body = rcPairHtml();
     else if (RCM.tab === "pile") body = rcPileHtml();
