@@ -3388,8 +3388,8 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
     return `<div class="tr tr-fiche fe-hero" id="tr">${feArt(it)}${btn}</div>`;
   }
 
-  /* ---- les bandes-annonces d'internet : françaises d'abord, et une autre si celle-ci ne peut pas être lue ici ----
-     it.trailers = [{ site, id, lang, titre, source }] (serveur de la maison, rangées françaises d'abord) ; sinon it.yt.
+  /* ---- les bandes-annonces d'internet : dans la langue de l'appareil d'abord, et une autre si celle-ci ne peut pas être lue ici ----
+     it.trailers = [{ site, id, lang, titre, source }] (serveur de la maison) ; sinon it.yt.
      La page de l'application est un fichier local : le lecteur passe par la petite page « /bande-annonce » du serveur,
      qui écoute le lecteur et nous redit ce qui se passe (postMessage). Limite d'âge, intégration interdite, vidéo retirée
      (erreurs 100, 101, 150…) ou rien qui démarre en 8 s : on passe tout seul à la version suivante. */
@@ -3404,13 +3404,27 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
   function feTrailers(it) {
     const out = [], seen = new Set();
     const add = (c) => { const S = c && FE_SITES[c.site], id = feStr(c && c.id); if (!S || !S.re.test(id) || seen.has(c.site + id)) return; seen.add(c.site + id);
-      out.push({ site: c.site, id, lang: /^(fr|en)$/.test(c.lang) ? c.lang : "", titre: feStr(c.titre).slice(0, 120), source: feStr(c.source).slice(0, 60) }); };
+      out.push({ site: c.site, id, lang: /^[a-z]{2}$/.test(c.lang) ? c.lang : "", titre: feStr(c.titre).slice(0, 120), source: feStr(c.source).slice(0, 60) }); };
     if (Array.isArray(it.trailers)) it.trailers.forEach(add);
     if (it.yt) add({ site: "youtube", id: it.yt, lang: "" });
-    return out;
+    // dans la langue du système de l'appareil d'abord (ses langues préférées dans l'ordre), puis en anglais (souvent la
+    // version originale), puis celles sans langue connue, puis les autres ; l'ordre du serveur est gardé dans chaque groupe
+    const L = [...new Set([...feLangs(), "en"])], rk = (c) => { const i = L.indexOf(c.lang); return i >= 0 ? i : c.lang ? L.length + 1 : L.length; };
+    return out.map((c, i) => [c, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).map((x) => x[0]);
   }
-  const feTrLabel = (c) => c.lang === "fr" ? "Bande-annonce VF" : c.lang === "en" ? "Bande-annonce (VO)" : "Bande-annonce";
-  const feTrShort = (c) => `${c.lang === "fr" ? "VF" : c.lang === "en" ? "VO" : "Version"} · ${FE_SITES[c.site].nom}`;
+  // langues de l'appareil (« fr-FR », « en-US »… → fr, en), le français en secours
+  function feLangs() {
+    const l = [];
+    try { for (const x of (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language])) { const m = String(x || "").toLowerCase().match(/^([a-z]{2})\b/); if (m && !l.includes(m[1])) l.push(m[1]); } } catch (_) {}
+    if (!l.length) l.push("fr");
+    return l;
+  }
+  // nom d'une langue dans la langue de la page (« allemand ») ; VF / VO gardés pour le français et l'anglais
+  function feLangNom(code) {
+    try { return new Intl.DisplayNames([document.documentElement.lang === "en" ? "en" : "fr"], { type: "language" }).of(code) || code; } catch (_) { return code; }
+  }
+  const feTrLabel = (c) => c.lang === "fr" ? "Bande-annonce VF" : c.lang === "en" ? "Bande-annonce (VO)" : c.lang ? `Bande-annonce (${feLangNom(c.lang)})` : "Bande-annonce";
+  const feTrShort = (c) => `${c.lang === "fr" ? "VF" : c.lang === "en" ? "VO" : c.lang ? c.lang.toUpperCase() : "Version"} · ${FE_SITES[c.site].nom}`;
   const FT = { list: [], i: -1, bad: new Set(), ifr: null, cur: null, origin: "", relay: false, t1: 0, t2: 0, hello: 0, alive: false, started: false, loaded: false, kicked: false };
   // les versions refusées ici (limite d'âge, intégration interdite, vidéo retirée, rien qui démarre), gardées pendant la session
   // pour chaque titre : « Arrêter » puis un nouveau clic repartent de la première version encore jouable

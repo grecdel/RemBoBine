@@ -3,6 +3,8 @@
 // Open Library, Google Books, Dailymotion et les jaquettes RetroArch (mêmes adresses, mêmes formats de réponse),
 // puis on vérifie ce que le serveur en tire. Aucun accès au vrai internet.
 "use strict";
+// langue du système fixée pour l'essai (la machine de fabrication est en anglais ou sans langue)
+process.env.REMBOBINE_LANGUE = process.env.REMBOBINE_LANGUE || "fr";
 const fs = require("fs"), path = require("path"), os = require("os"), http = require("http"), crypto = require("crypto");
 const { createServer } = require("./serveur");
 const { imageType, searchOf, numberedRuns, createFiches } = require("./fiches");
