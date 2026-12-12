@@ -338,9 +338,17 @@ module.exports = function moduleNatif(o) {
     try { const f = path.join(dossier(), "module.json"); if (fs.statSync(f).size < 2000000) { const j = JSON.parse(fs.readFileSync(f, "utf8")); if (j && typeof j === "object") r.progres = j; } } catch (_) {}
   }
   // le jeu s'est fermé (quitté depuis le module, plantage, ou démarrage impossible)
+  // fermeture voulue (Quitter, fenêtre fermée, fin propre) : le module écrit « sortie_volontaire » (heure en ms) dans son
+  // dossier juste avant ; lu puis effacé ici, pour ne jamais prendre une sortie voulue pour un plantage
+  function sortieVolontaire(t0) {
+    const f = path.join(dossier(), "sortie_volontaire"); let t = 0;
+    try { t = Number(fs.readFileSync(f, "utf8").trim()) || fs.statSync(f).mtimeMs; fs.unlinkSync(f); } catch (_) { return false; }
+    return t >= (t0 || 0) - 5000;
+  }
   function finish(g, t) {
     showWin();
-    const r = { ok: !g.err && (g.code === 0 || (g.code === null && !g.signal)), code: g.code, signal: g.signal, quick: !t.tVisible || Date.now() - t.tVisible < 8000 };
+    const vol = !g.err && sortieVolontaire(g.t0);
+    const r = { ok: !g.err && (vol || g.code === 0 || (g.code === null && !g.signal)), code: g.code, signal: g.signal, quick: !t.tVisible || Date.now() - t.tVisible < 8000 };
     if (g.err) r.err = g.err;
     if (t.compat1) r.compat1 = true;
     if (!r.ok) { if (g.rest.trim()) g.lines.push(g.rest); r.crash = crashReport(r, g); r.simple = forceSimple; }

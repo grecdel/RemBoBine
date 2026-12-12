@@ -161,7 +161,8 @@ module.exports = function moduleWeb(o) {
     wc.on("will-navigate", (e) => e.preventDefault());
     wc.on("render-process-gone", (e, d) => { log("module intégré : processus perdu (" + (d && d.reason) + ")"); v.crash = d && d.reason;
       // rapport gardé comme celui du programme séparé : proposé au prochain passage dans la page (« Envoyer le rapport ? »)
-      try { fs.writeFileSync(path.join(o.dossier(), "dernier-plantage.txt"), ["Rapport de plantage du module de Rembobine (version intégrée)", "Date : " + new Date().toISOString(), "Raison : " + (d && d.reason) + (d && d.exitCode != null ? " (code " + d.exitCode + ")" : ""), "Machine : " + process.platform + " " + process.arch].join("\n")); } catch (_) {}
+      // (pas pour une fin propre du processus : ce n'est pas un plantage)
+      if (!(d && d.reason === "clean-exit")) try { fs.writeFileSync(path.join(o.dossier(), "dernier-plantage.txt"), ["Rapport de plantage du module de Rembobine (version intégrée)", "Date : " + new Date().toISOString(), "Raison : " + (d && d.reason) + (d && d.exitCode != null ? " (code " + d.exitCode + ")" : ""), "Machine : " + process.platform + " " + process.arch].join("\n")); } catch (_) {}
       end(v, "plantage"); });
     wc.on("did-fail-load", (e, code, desc) => { log("module intégré : chargement impossible (" + desc + ")"); end(v, "chargement"); });
     wc.on("console-message", (e, level, msg) => {
