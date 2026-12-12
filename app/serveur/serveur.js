@@ -678,7 +678,10 @@ function createServer(opt = {}) {
       const mode = url.searchParams.get("mode");
       // version « salon » préparée à l'avance (?prep=1) : un vrai fichier, on avance librement dedans
       const prep = url.searchParams.get("prep") === "1" && LX.prepared(it.id, "salon"); if (prep) return sendFile(req, res, prep, "video/mp4");
-      if (!mode || mode === "direct" || !["film", "episode"].includes(it.kind)) return sendFile(req, res, it.file);
+      // ?mode=ogv : écran léger, un morceau du film (ss, t) en Theora/Vorbis (video.js, streamOgv)
+      const ogv = mode === "ogv" && ["film", "episode"].includes(it.kind);
+      if (!mode || mode === "direct" || (!ogv && !["film", "episode"].includes(it.kind))) return sendFile(req, res, it.file);
+
       const info = await V.probe(it.file), want = url.searchParams.has("a") ? Number(url.searchParams.get("a")) : null;
       let plan = V.decide(info, it.file, V.parseCan(url.searchParams.get("can")), want);
       if (mode === "remux" && plan.mode === "direct") plan = { mode: "remux", audio: plan.audio, copyAudio: true };
@@ -686,11 +689,17 @@ function createServer(opt = {}) {
       // ?sdr=1 : 4K/HDR → 1080p SDR ; ?ad= : décalage du son en secondes
       if (url.searchParams.get("sdr") === "1") plan = { ...plan, mode: "transcode", sdr: true, maxh: 1080 };
       const ad = Number(url.searchParams.get("ad")) || 0; if (ad) plan = { ...plan, mode: plan.mode === "direct" ? "remux" : plan.mode, copyAudio: plan.mode === "direct" ? true : plan.copyAudio, ad };
-      if (plan.mode === "direct") return sendFile(req, res, it.file);
+      if (plan.mode === "direct" && !ogv) return sendFile(req, res, it.file);
       // conversions en même temps : limitées (un appareil ne peut pas saturer la machine) ; un invité, une seule à la fois
       const maxT = opt.maxTranscodes || 4;
       if (S.transcodes >= maxT || (W.guest && [...(S.transGuests || [])].includes(W.hash))) return send(res, 503, { ok: false, err: "Trop de vidéos converties en même temps : réessaie dans un instant." });
-      const pr = V.stream(req, res, it.file, plan, Math.max(0, Number(url.searchParams.get("ss")) || 0));
+      const ss0 = Math.max(0, Number(url.searchParams.get("ss")) || 0);
+      let pr;
+      if (ogv) {
+        const t = Math.max(1, Math.min(60, Number(url.searchParams.get("t")) || 30)), dur = info && info.dur ? info.dur : 0;
+        if (dur && ss0 >= dur) return send(res, 416, { ok: false, err: "après la fin" });
+        pr = V.streamOgv(req, res, it.file, { ss: ss0, t, low: url.searchParams.get("q") === "low", fin: !dur || ss0 + t >= dur - 0.05 });
+      } else pr = V.stream(req, res, it.file, plan, ss0);
       if (pr && pr.on) { S.transcodes++; const g = W.guest ? W.hash : null; if (g) (S.transGuests || (S.transGuests = new Set())).add(g);
         let done = false; pr.on("close", () => { if (done) return; done = true; S.transcodes--; if (g) S.transGuests.delete(g); }); }
       return;

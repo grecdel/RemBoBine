@@ -124,6 +124,27 @@ function stream(req, res, file, plan, ss) {
   return p;
 }
 
+// « écran léger » (?mode=ogv) : un morceau du film en petite image Theora + son Vorbis (Ogg), pour un lecteur qui ne sait
+// lire que ce format (appareil sans ffmpeg). ss = départ en secondes, t = durée du morceau (60 s au plus),
+// q=low : 320 × 180 à 12 images/s (petites machines). Les morceaux s'enchaînent : le lecteur demande le suivant à ss + t.
+function streamOgv(req, res, file, { ss = 0, t = 30, low = false, fin = false } = {}) {
+  const ff = bins().ffmpeg; if (!ff) { res.writeHead(501, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("ffmpeg n'est pas installé sur le serveur."); }
+  const w = low ? 320 : 426, h = low ? 180 : 240, fps = low ? 12 : 15;
+  const args = ["-hide_banner", "-loglevel", "error", "-nostdin"];
+  if (ss > 0) args.push("-ss", String(ss));
+  args.push("-t", String(Math.max(1, Math.min(60, t))), "-i", file, "-map", "0:v:0?", "-map", "0:a:0?",
+    "-vf", `fps=${fps},scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2`,
+    "-c:v", "libtheora", "-q:v", "6", "-c:a", "libvorbis", "-q:a", "2", "-ac", "2", "-ar", "44100", "-sn", "-dn", "-f", "ogg", "pipe:1");
+  const p = spawn(ff, args, { stdio: ["ignore", "pipe", "pipe"] });
+  ACTIVE.add(p); p.on("close", () => ACTIVE.delete(p)); p.on("error", () => ACTIVE.delete(p));
+  // X-Rembobine-Fin : 1 = c'est le dernier morceau du film
+  res.writeHead(200, { "Content-Type": "video/ogg", "Cache-Control": "no-store", "X-Rembobine-Mode": "ogv", "X-Rembobine-Fin": fin ? "1" : "0" });
+  p.stdout.pipe(res);
+  const stop = () => { try { p.kill("SIGKILL"); } catch (_) {} };
+  req.on("close", stop); res.on("close", stop);
+  return p;
+}
+
 // sous-titres en WebVTT (ce que lit le navigateur) : intégrés au fichier (n), ou fichier à côté (file)
 function subtitles(req, res, { file, stream: n, sidecar, ss }) {
   const ff = bins().ffmpeg;
@@ -157,4 +178,4 @@ function sidecars(file) {
     .map((n) => { const mid = n.slice(base.length).replace(/\.(srt|vtt|ass|ssa)$/i, "").replace(/^[._ -]+/, "").toLowerCase(); const lang = LANGS[mid.split(/[._ -]/)[0]] || mid.slice(0, 3) || ""; return { file: path.join(dir, n), lang, forced: /forc/.test(mid) }; });
 }
 
-module.exports = { probe, decide, parseCan, stream, subtitles, sidecars, bins, pickAudio, h264Args, filters, canTonemap, active };
+module.exports = { probe, decide, parseCan, stream, streamOgv, subtitles, sidecars, bins, pickAudio, h264Args, filters, canTonemap, active };
