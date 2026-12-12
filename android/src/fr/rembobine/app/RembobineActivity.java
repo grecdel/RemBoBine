@@ -1102,8 +1102,16 @@ public class RembobineActivity extends Activity {
 					o.write(txt.getBytes(StandardCharsets.UTF_8));
 				} catch (Exception ignored) {}
 				if (!montrer) return;
+				// une seule proposition : la page reprend le rapport (« Envoyer le rapport ? », rangé avec les signalements) ;
+				// en secours (ancienne page, pont absent, erreur), la fenêtre de l'appli « Partager le rapport »
 				runOnUiThread(new Runnable() {
-					public void run() { proposerRapport(out); }
+					public void run() {
+						if (web == null) { proposerRapport(out); return; }
+						try {
+							web.evaluateJavascript("(function () { try { return !!(window.rbbPlantageModule && window.rbbPlantageModule()); } catch (e) { return false; } })()",
+								v -> { if (!"true".equals(v)) proposerRapport(out); });
+						} catch (Exception e) { proposerRapport(out); }
+					}
 				});
 			}
 		}).start();

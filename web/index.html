@@ -18587,6 +18587,13 @@ FETES2D["saison:halloween"] = (() => {
   setInterval(() => { if (!document.hidden) sgVider().catch(() => {}); }, 180000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => sgPlantages().catch(() => {}), 1500); });
 
+  // Android : l'appli vient d'écrire le rapport d'un vrai plantage du module ; la page le propose (une seule fenêtre).
+  // Vrai = la page s'en charge ; sinon (ancienne page, pas de pont) l'appli montre sa propre fenêtre en secours.
+  window.rbbPlantageModule = () => {
+    if (!(window.gamebox && window.gamebox.rapports)) return false;
+    if (SG.ouvert) SG.plantageAttente = true; else setTimeout(() => sgPlantages().catch(() => {}), 0);
+    return true;
+  };
   // ---- après un plantage : « Envoyer le rapport ? » (module : rapport de l'appli ; page : fermée sans le dire, avec des erreurs)
   async function sgPlantages() {
     if (SG.ouvert) return;
@@ -18623,7 +18630,8 @@ FETES2D["saison:halloween"] = (() => {
     dlg.hidden = false;
     setTimeout(() => { const t = $("sgPhrase"); if (t) t.focus(); }, 30);
   }
-  function sgFermer() { const d = $("sgDlg"); if (d) { d.hidden = true; d.innerHTML = ""; } SG.ouvert = false; SG.cur = null; }
+  function sgFermer() { const d = $("sgDlg"); if (d) { d.hidden = true; d.innerHTML = ""; } SG.ouvert = false; SG.cur = null;
+    if (SG.plantageAttente) { SG.plantageAttente = false; setTimeout(() => sgPlantages().catch(() => {}), 400); } }
   async function sgValider() {
     const cur = SG.cur; if (!cur) return;
     const phrase = ($("sgPhrase").value || "").trim(), m = $("sgMsg");
