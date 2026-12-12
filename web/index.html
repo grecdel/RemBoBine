@@ -21886,7 +21886,13 @@ ${keys}
       body.tphone .topbar .lbl{display:none}
       body.tphone .salon{padding-top:calc(var(--tph,114px) + 8px)}
       /* le salon dessiné prend toute la place sous l'en-tête */
-      body.tphone:not(.salonfs) .salon{padding-top:var(--tph,114px)}
+      body.tphone:not(.salonfs) .salon{padding-top:0}
+      /* l'en-tête flotte sur le décor : pas de bande noire ; un voile très léger en haut, et un fond qui apparaît en défilant */
+      body.tphone .topbar{background:linear-gradient(to bottom,rgba(8,9,12,.42),rgba(8,9,12,0))}
+      body.tphone .topbar::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:rgba(13,14,18,.96);opacity:var(--tpbg,0);transition:opacity .15s linear}
+      body.tphone .tmbtn,body.tphone #searchBtn{background:rgba(12,13,17,.5);border-color:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+      body.tphone .logo .neonR{filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+      body.tphone #profileBtn{box-shadow:0 1px 6px rgba(0,0,0,.45)}
       body.tphone:not(.salonfs) .salon .sstage{width:100%!important;aspect-ratio:auto!important;height:var(--tpsh,56vh)!important;
         -webkit-mask-image:linear-gradient(to bottom,#000 0,#000 90%,transparent 100%);mask-image:linear-gradient(to bottom,#000 0,#000 90%,transparent 100%)}
       #tpSafe{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
@@ -22021,15 +22027,19 @@ ${keys}
     // les sections du menu cliquent le vrai onglet (caché sur téléphone) : mêmes actions, mêmes raccourcis
     function tpGoTab(id) { const t = document.querySelector(`#tabs .tab[data-tab="${CSS.escape(id)}"]`); if (t) t.click(); try { scrollTo({ top: 0 }); } catch (_) {} }
     // ---------- le salon dessiné prend toute la place sous l'en-tête (et s'arrête au-dessus de la barre de gestes d'Android) ----------
-    // Hauteur libre = écran − en-tête − barre de gestes ; on montre la part de la pièce qui a cette forme, mais au moins
+    // Hauteur libre = écran − barre de gestes (l'en-tête flotte par-dessus) ; on montre la part de la pièce qui a cette forme, mais au moins
     // 480 unités de large : l'enseigne « REMBOBINE » et la télé restent entières (le salon est alors moins haut, ≈ 620 px sur 915,
     // et le contenu commence juste dessous). Décision du propriétaire : une bande 2D en haut, pas un écran rempli.
     if (!$("tpSafe")) { const d = document.createElement("div"); d.id = "tpSafe"; document.body.appendChild(d); }
-    const TP_VW_MIN = 480;
+    const TP_VW_MIN = 480, TP_TOP = true;   // le salon démarre tout en haut, sous l'en-tête transparent
+    // le fond de l'en-tête apparaît progressivement quand on fait défiler (le contenu passe dessous)
+    const tpBg = () => { if (!TP.on) return; const y = (document.scrollingElement || document.documentElement).scrollTop || scrollY || 0, h = tb ? tb.offsetHeight : 70;
+      document.documentElement.style.setProperty("--tpbg", Math.max(0, Math.min(1, (y - 10) / (h * 1.5))).toFixed(2)); };
+    addEventListener("scroll", tpBg, { passive: true }); addEventListener("resize", tpBg); setTimeout(tpBg, 0);
     function tpSalonBox() {
       const tph = tb ? tb.offsetHeight : 70, RW = typeof ROOM_W !== "undefined" ? ROOM_W : 2600;
       let sb = 0; try { sb = parseFloat(getComputedStyle($("tpSafe")).paddingBottom) || 0; } catch (_) {}
-      const W = document.documentElement.clientWidth || innerWidth, H = Math.max(200, innerHeight - tph - sb);
+      const W = document.documentElement.clientWidth || innerWidth, H = Math.max(200, innerHeight - sb - (TP_TOP ? 0 : tph));
       const vw = Math.round(Math.max(TP_VW_MIN, Math.min(RW, 720 * W / H)));
       return { vw, h: Math.round(Math.min(H, W * 720 / vw)) };
     }
