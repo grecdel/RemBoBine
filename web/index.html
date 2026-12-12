@@ -21863,6 +21863,13 @@ ${keys}
     const TP = { on: false, q: [], busy: false, mem: new Map(), fail: new Set(), pend: new Set(), cur: "", dbp: null, scanT: 0 };
     const tpIsPhone = () => { try { if (document.body.classList.contains("kiosk")) return false; return (matchMedia("(pointer: coarse)").matches && Math.min(innerWidth, innerHeight) < 600) || innerWidth <= 560; } catch (_) { return false; } };
     const ICO = (d, w = 20) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    const TPNAV = [["all", "Accueil"], ["video", "Vidéos"], ["game", "Jeux"], ["music", "Musique"]];
+    const TPNAV_ICO = {
+      all: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>',
+      video: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>',
+      game: '<rect x="2.5" y="7" width="19" height="10" rx="5"/><path d="M7 10.5v3M5.5 12h3M15.5 11h.01M18 13h.01"/>',
+      music: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'
+    };
     { const st = document.createElement("style"); st.id = "tpCss"; st.textContent = `
       .tmbtn{display:none}
       body.tphone .topbar{gap:8px 10px;padding-bottom:10px;align-items:center;flex-wrap:wrap;background:linear-gradient(to bottom,rgba(13,14,18,.97) 78%,rgba(13,14,18,0))}
@@ -21882,6 +21889,49 @@ ${keys}
       body.tphone .tab{min-height:40px;white-space:nowrap}
       body.tphone #acDisc,body.tphone #acKidsBtn{display:none!important}
       @media (min-width:700px){body.tphone .topbar{flex-wrap:nowrap}body.tphone .logo{flex:0 0 auto}body.tphone .tabs{order:2;flex:1 1 0;min-width:0;margin:0}body.tphone .bar-right{order:3}}
+      /* écran épuré : plus de rangée d'onglets écrite en haut (les sections sont dans le menu ☰ et dans la petite barre d'icônes),
+         plus de boutons écrits sous le salon (« Personnaliser l'accueil », « Affichage » : dans le menu ☰) */
+      body.tphone .tabs{display:none!important}
+      body.tphone .topbar{flex-wrap:nowrap}
+      body.tphone .homeedit,body.tphone #tzSize{display:none!important}
+      body.tphone #tzBar:not(:has(.tzdd,.tzchip)){display:none!important}
+      #tpNav{display:none}
+      body.tphone #tpNav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;justify-content:space-around;align-items:stretch;
+        padding:4px max(8px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 4px) max(8px,env(safe-area-inset-left,0px));
+        background:rgba(13,14,18,.94);border-top:1px solid #23262e;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+      #tpNav button{flex:1 1 0;max-width:96px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+        background:none;border:0;border-radius:12px;color:var(--muted);font:600 11px/1 var(--font-body,inherit);letter-spacing:.02em;padding:0}
+      #tpNav svg{flex:none}
+      #tpNav button[aria-current="page"]{color:var(--fg)}
+      #tpNav button[aria-current="page"] svg{color:var(--accent)}
+      #tpNav button:focus-visible{outline:2px solid var(--fg);outline-offset:-2px}
+      body.tphone #main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 72px)}
+      body.tphone .toast{bottom:calc(env(safe-area-inset-bottom,0px) + 74px)}
+      /* en paysage, la hauteur est précieuse : les icônes vont dans l'en-tête, au milieu */
+      @media (min-width:700px){
+        body.tphone #tpNav{top:calc(env(safe-area-inset-top,0px) + 12px);bottom:auto;left:50%;right:auto;transform:translateX(-50%);height:44px;padding:0;gap:4px;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+        body.tphone .logo{flex:1 1 auto}
+        body.tphone #gbxEmpty{max-width:560px!important;margin:12px auto 0!important}
+        body.tphone #tpNav button{flex:0 0 auto;width:48px;min-height:44px;flex-direction:row;gap:7px;padding:0 12px;font-size:13px}
+        body.tphone #tpNav button>span{display:none}
+        body.tphone #tpNav button[aria-current="page"]{width:auto;background:#1a1c22}
+        body.tphone #tpNav button[aria-current="page"]>span{display:inline}
+        body.tphone #main{padding-bottom:16px}
+        body.tphone .toast{bottom:calc(env(safe-area-inset-bottom,0px) + 22px)}
+      }
+      body.salonfs #tpNav,body.kiosk #tpNav{display:none!important}
+      /* « Ta bibliothèque est vide » : une petite carte posée sous le salon, plus une bannière flottante */
+      body.tphone #gbxEmpty{position:static!important;transform:none!important;left:auto!important;bottom:auto!important;margin:12px var(--gutter,16px) 0!important;
+        max-width:none!important;justify-content:space-between!important;flex-wrap:nowrap!important;gap:10px!important;padding:8px 8px 8px 14px!important;border-radius:14px!important;
+        border:1px solid #2a2d35!important;background:#15171c!important;box-shadow:none!important;font-size:14px!important;color:#c9ccd3}
+      body.tphone #gbxEmpty .btn{min-height:40px;padding:0 14px;font-size:14px;white-space:nowrap;flex:none;background:none;color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 60%,transparent);box-shadow:none}
+      body.tphone #gbxEmpty>span{min-width:0}
+      /* menu ☰ : les sections en petites tuiles */
+      .tmsecs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:2px 0 4px}
+      .tmsecs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:62px;padding:6px 2px;border-radius:12px;background:none;border:1px solid transparent;color:#c9ccd3;font-size:12px;line-height:1.15;text-align:center}
+      .tmsecs button:hover,.tmsecs button:focus-visible{background:#1f2128}
+      .tmsecs button[aria-current="page"]{background:#1f2128;border-color:#3a3d46;color:var(--fg);font-weight:700}
+      .tmsecs button[aria-current="page"] svg{color:var(--accent)}
       .acOv.tmenu{display:block;padding:0;background:rgba(5,6,8,.55);z-index:90}
       .acOv.tmenu .box{position:absolute;left:0;top:0;bottom:0;width:min(304px,86vw);max-height:none;border-radius:0;border:0;border-right:1px solid #2a2d35;background:#15171c;padding:calc(env(safe-area-inset-top,0px) + 16px) 14px calc(env(safe-area-inset-bottom,0px) + 16px) max(14px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:4px;overflow-y:auto;animation:tmin .2s ease-out}
       @keyframes tmin{from{transform:translateX(-100%)}}
@@ -21942,10 +21992,20 @@ ${keys}
       const it = (id, label, ico, cls = "", extra = "") => shown(id) ? `<button class="tmit ${cls}" type="button" data-tm="${id}">${ICO(ico)}<span>${esc(label)}</span>${extra}</button>` : "";
       const lib = it("pick", "Ajouter des vidéos du téléphone", '<path d="M3 7h6l2 2h10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>') + it("reset", "Revenir à la démo", '<path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/>', "soft");
       const amb = it("nightBtn", "Mode soirée", '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>') + it("musicBtn", "Musique d'ambiance", '<path d="M6 18V10M12 18V6M18 18v-5"/>', "", mus ? "<small>en cours</small>" : "");
+      // les sections (les onglets d'origine, cachés sur téléphone) : on clique le vrai onglet
+      const secs = [...document.querySelectorAll("#tabs .tab[data-tab]")].map(b => {
+        const id = b.dataset.tab, cur = b.getAttribute("aria-selected") === "true", ic = b.querySelector(".rl-ico");
+        const lb = ((b.querySelector(".rl-tl") || b).textContent || "").trim();
+        return `<button type="button" data-tm="tab:${esc(id)}"${cur ? ' aria-current="page"' : ""}>${ic ? ic.outerHTML.replace(/width="\d+"/, 'width="22"').replace(/height="\d+"/, 'height="22"') : ICO(TPNAV_ICO.all, 22)}<span>${esc(lb)}</span></button>`;
+      }).join("");
+      const vue = (($("main") && $("main").querySelector("#editHome")) ? `<button class="tmit" type="button" data-tm="main:editHome">${ICO('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>')}<span>Personnaliser l'accueil</span></button>` : "")
+        + ($("tzSize") ? `<button class="tmit" type="button" data-tm="tzSize">${ICO('<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="9" rx="1"/><rect x="3" y="15" width="18" height="6" rx="1"/>')}<span>Taille des affiches</span></button>` : "");
       const brw = it("searchBtn", "Rechercher", '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>') + it("randomBtn", "Surprends-moi", '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="15" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="9" cy="15" r="1"/>');
       const html = `<div class="tmhead"><b class="tmlogo">${NEON_R}<span class="nr-sr">Rembobine</span></b><button class="tmx" type="button" data-tm="x" aria-label="Fermer le menu">${ICO('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
         ${shown("profileBtn") ? `<button class="tmprof" type="button" data-tm="prof"><span class="pav" style="--ph:${profHue(p)}">${esc((p.name || "?")[0].toUpperCase())}</span><span><b>${esc(p.name)}</b><small>Changer de profil</small></span>${ICO('<path d="M9 6l6 6-6 6"/>', 18)}</button>` : ""}
+        ${secs ? `<div class="tmsec">Sections</div><div class="tmsecs">${secs}</div>` : ""}
         ${brw ? `<div class="tmsec">Parcourir</div>${brw}` : ""}
+        ${vue ? `<div class="tmsec">Cet écran</div>${vue}` : ""}
         ${amb ? `<div class="tmsec">Ambiance</div>${amb}` : ""}
         ${lib ? `<div class="tmsec">Ma bibliothèque</div>${lib}` : ""}
         <div class="tmgrow"></div>
@@ -21962,6 +22022,8 @@ ${keys}
       el.addEventListener("click", (e) => { const b = e.target.closest("[data-tm]"); if (!b) return; const a = b.dataset.tm;
         tpMenuClose(a !== "x");
         if (a === "prof") setTimeout(tpProfOpen, 30);
+        else if (a.startsWith("tab:")) tpGoTab(a.slice(4));
+        else if (a.startsWith("main:")) { const o = $("main") && $("main").querySelector("#" + CSS.escape(a.slice(5))); if (o) setTimeout(() => o.click(), 30); }
         else if (a !== "x") { const o = $(a); if (o) setTimeout(() => o.click(), 30); } });
     }
     function tpMenuClose(quiet) { const el = $("tmMenu"); if (!el) return; el.remove(); const b = $("tmBtn"); if (b) { b.setAttribute("aria-expanded", "false"); if (!quiet) b.focus(); } }
@@ -21970,6 +22032,26 @@ ${keys}
     $("tmBtn") && $("tmBtn").addEventListener("click", () => ($("tmMenu") ? tpMenuClose() : tpMenuOpen()));
     // Échap (et le bouton retour d'Android, qui envoie Échap) ferme le menu, et rien d'autre
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("tmMenu")) { e.preventDefault(); e.stopImmediatePropagation(); tpMenuClose(); } }, true);
+
+    // ---------- la petite barre d'icônes (Accueil, Vidéos, Jeux, Musique) ----------
+    // En bas en portrait (à portée du pouce), dans l'en-tête en paysage. Elle clique les vrais onglets (cachés) : mêmes actions, mêmes raccourcis.
+    function tpGoTab(id) { const t = document.querySelector(`#tabs .tab[data-tab="${CSS.escape(id)}"]`); if (t) t.click(); }
+    function tpNavSync() {
+      const n = $("tpNav"); if (!n) return;
+      const cur = (document.querySelector('#tabs .tab[aria-selected="true"]') || {}).dataset || {};
+      n.querySelectorAll("[data-tpnav]").forEach(b => { if (b.dataset.tpnav === cur.tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+    }
+    if (!$("tpNav")) {
+      const nav = document.createElement("nav"); nav.id = "tpNav"; nav.setAttribute("aria-label", "Sections");
+      nav.innerHTML = TPNAV.map(([id, lb]) => `<button type="button" data-tpnav="${id}" aria-label="${esc(lb)}" title="${esc(lb)}">${ICO(TPNAV_ICO[id], 22)}<span>${esc(lb)}</span></button>`).join("");
+      document.body.appendChild(nav);
+      nav.addEventListener("click", (e) => { const b = e.target.closest("[data-tpnav]"); if (!b) return; tpGoTab(b.dataset.tpnav); tpNavSync(); try { scrollTo({ top: 0 }); } catch (_) {} });
+      if ($("tabs")) new MutationObserver(tpNavSync).observe($("tabs"), { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-selected"] });
+      tpNavSync();
+    }
+    // « Ta bibliothèque est vide » : posée juste sous le salon (et non plus flottante par-dessus)
+    render = ((f) => function () { const r = f.apply(this, arguments); try { const e = $("gbxEmpty"), sa = $("salon"); if (TP.on && e && sa && sa.nextElementSibling !== e) sa.after(e); } catch (_) {} return r; })(render);
+    try { const e = $("gbxEmpty"), sa = $("salon"); if (TP.on && e && sa) sa.after(e); } catch (_) {}
 
     // ---------- « Qui regarde ? » sous la pastille ----------
     function tpProfOpen() {
