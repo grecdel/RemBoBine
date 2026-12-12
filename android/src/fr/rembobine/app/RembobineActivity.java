@@ -964,9 +964,11 @@ public class RembobineActivity extends Activity {
 		boolean viaRetour = retourDemande;
 		retourDemande = false;
 		if (!viaRetour) moduleVivant = false;
-		boolean quick = !viaRetour && System.currentTimeMillis() - tModule < 8000 && !moduleOk();
+		// fermé exprès (Quitter, bouton retour, fin propre) : le module l'a noté juste avant ; jamais pris pour un plantage
+		boolean volontaire = sortieVolontaire(tModule);
+		boolean quick = !viaRetour && !volontaire && System.currentTimeMillis() - tModule < 8000 && !moduleOk();
 		// fermé tout seul : rapport (cause donnée par Android, journal), proposé au partage sauf si on réessaie aussitôt
-		if (!viaRetour) rapportModule(!(quick && !compatModule), quick);
+		if (!viaRetour && !volontaire) rapportModule(!(quick && !compatModule), quick);
 		if (quick && !compatModule) {
 			Maison.prefs(this).edit().putBoolean("moduleCompat", true).apply();
 			lancerModule(jsonModule, true, true);
@@ -986,12 +988,68 @@ public class RembobineActivity extends Activity {
 		"plantage natif", "ne répond plus", "échec au démarrage", "permission changée", "ressources excessives", "arrêt demandé",
 		"arrêt par l'utilisateur", "dépendance morte", "autre", "gelé", "paquet changé", "paquet mis à jour" };
 
+	// Marqueur « sortie_volontaire » (heure en ms) écrit par le module avant une fermeture voulue (user:// = files/) :
+	// lu puis effacé. Vrai s'il date de cette ouverture du module.
+	private boolean sortieVolontaire(long t0) {
+		boolean oui = false;
+		for (File d : new File[] { getFilesDir(), getExternalFilesDir(null) }) {
+			if (d == null) continue;
+			File f = new File(d, "sortie_volontaire");
+			if (!f.exists()) continue;
+			long t = f.lastModified();
+			try { t = Long.parseLong(new String(lireTout(new java.io.FileInputStream(f), 64), StandardCharsets.UTF_8).trim()); } catch (Exception ignored) {}
+			if (t >= t0 - 5000) oui = true;
+			f.delete();
+		}
+		return oui;
+	}
+
+	// Ce qu'Android dit de la fin du processus du module depuis t0 (API 30+) : 1 = vrai plantage (plantage Java ou natif,
+	// blocage, manque de mémoire, tué par un signal, échec au démarrage, ressources excessives, fin avec un code d'erreur),
+	// 0 = fin propre (fin normale avec le code 0, arrêt demandé par l'utilisateur ou par le système…), -1 = rien d'enregistré.
+	private int finModule(long t0) {
+		if (Build.VERSION.SDK_INT < 30) return -1;
+		int vu = -1;
+		try {
+			android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+			for (android.app.ApplicationExitInfo e : am.getHistoricalProcessExitReasons(getPackageName(), 0, 8)) {
+				if (e.getTimestamp() < t0 - 2000) continue;
+				String n = e.getProcessName();
+				if (n == null || !n.endsWith(":module")) continue;
+				switch (e.getReason()) {
+					case android.app.ApplicationExitInfo.REASON_CRASH:
+					case android.app.ApplicationExitInfo.REASON_CRASH_NATIVE:
+					case android.app.ApplicationExitInfo.REASON_ANR:
+					case android.app.ApplicationExitInfo.REASON_LOW_MEMORY:
+					case android.app.ApplicationExitInfo.REASON_SIGNALED:
+					case android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE:
+					case android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE:
+						return 1;
+					case android.app.ApplicationExitInfo.REASON_EXIT_SELF:
+						if (e.getStatus() != 0) return 1;
+						vu = 0;
+						break;
+					default:
+						vu = 0;
+				}
+			}
+		} catch (Exception ignored) {}
+		return vu;
+	}
+
 	private void rapportModule(final boolean montrer, final boolean rapide) {
 		final long t0 = tModule, maintenant = System.currentTimeMillis();
 		final boolean compat = compatModule;
 		new Thread(new Runnable() {
 			public void run() {
 				try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
+				// API 30+ : seulement un vrai plantage. Fin propre, ou rien d'enregistré pour le processus du module (il vit
+				// encore, ou s'est arrêté normalement) : pas de rapport. Avant l'API 30 : seul le marqueur du module compte.
+				if (Build.VERSION.SDK_INT >= 30) {
+					int fin = finModule(t0);
+					if (fin == -1) { try { Thread.sleep(2500); } catch (InterruptedException ignored) {} fin = finModule(t0); }   // (Android l'écrit parfois un peu tard)
+					if (fin != 1) return;
+				}
 				StringBuilder r = new StringBuilder();
 				r.append("=== Rapport Rembobine : module fermé tout seul ===\n");
 				r.append("date : ").append(new java.util.Date(maintenant)).append("\n");
