@@ -75,6 +75,8 @@ for arch in x64 arm64; do
   if [ $arch = x64 ] && [ -d build/natifs/linux-x64 ]; then mkdir -p "$d/resources/emulateurs"; cp -a build/natifs/linux-x64/. "$d/resources/emulateurs/"; fi
   # Raspberry : seulement les outils (ffmpeg, mpv), les consoles lourdes n'y tournent pas
   if [ $arch = arm64 ] && [ -d build/natifs/linux-arm64 ]; then mkdir -p "$d/resources/emulateurs"; cp -a build/natifs/linux-arm64/. "$d/resources/emulateurs/"; fi
+  # jeux rétro joués en flux (app/serveur/retro.js) : le petit hôte libretro, compilé pour cette architecture
+  bash ci/retro.sh "$d/resources/app" $arch
   if [ "${RBB_SANS_MODULE:-0}" = 1 ]; then chmod +x "$d/resources/module/"* 2>/dev/null || true; else chmod +x "$d/resources/module/"*; fi
   cp app/icon.png "$d/rembobine.png"; cp app/linux/* "$d/"; cp LISEZ-MOI.md LICENSE "$d/"
   chmod +x "$d/rembobine" "$d/installer.sh" "$d/desinstaller.sh"

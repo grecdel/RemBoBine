@@ -35,6 +35,7 @@ const { createCollection } = require("./collection");
 const { createFichePlus } = require("./fiche_plus");
 const { createMemoire } = require("./memoire");
 const { createSignalements } = require("./signalements");
+const { createRetro } = require("./retro");
 
 const API = 1;
 
@@ -97,6 +98,8 @@ function createServer(opt = {}) {
   S.installer = IN;
   // profils de la famille : « Continuer à regarder » partagé entre appareils
   const PR = PF.createProfils({ dataDir: S.data, emit: (ev) => emit(ev) });
+  // jeux rétro joués en flux (retro.js) : le jeu tourne ici, un écran l'affiche et renvoie les touches
+  const RT = createRetro({ dataDir: S.data, roots: () => S.roots, helper: opt.retroHelper, coresDir: opt.retroCores, log: (l, m) => log(l, m) });
   S.profils = PR;
   // paroles des chansons et égaliseur de la musique sur la TV
   const MU = createMusique({ cfg: () => S.cfg, saveCfg: () => saveCfg(), lib: () => S.lib, player: () => S.player, mpvSend: (c) => mpvSend(c), ffprobe: () => V.bins().ffprobe });
@@ -652,6 +655,8 @@ function createServer(opt = {}) {
     if (await TEL.route(p, req, res, W, { body, send, url })) return;
     if (await BPR.route(p, req, res, url, W)) return;
     // lien de lecture signé pour cet appareil (voir lienPour) ; l'écran de la TV n'en a pas besoin
+    // jeu rétro joué en flux (retro.js) : ce que cette machine sait faire tourner
+    if (p === "/api/retro") return send(res, 200, RT.etat(String(url.searchParams.get("sys") || "")));
     if (p === "/api/lien") return send(res, 200, W.local ? { ok: true, lien: "" } : { ok: true, ...(lienPour(W) || { lien: "" }) });
 
     if (p === "/api/stream") {
@@ -932,6 +937,14 @@ function createServer(opt = {}) {
   // le serveur ne répond qu'aux appareils de la maison : réseaux privés, cette machine, Tailscale (amis invités)
   // et le réseau local de chacune de ses cartes réseau ; tout le reste (internet) est coupé tout de suite
   const server = http.createServer((req, res) => { if (!localNet(req.socket.remoteAddress)) { res.writeHead(403); return res.end(); } route(req, res).catch((e) => { log("error", e.stack || e.message); try { send(res, 500, { ok: false, err: "erreur interne" }); } catch (_) {} }); });
+  // WebSocket du jeu en flux : mêmes règles d'accès que l'API (réseau de la maison, puis la TV elle-même ou un appareil relié)
+  server.on("upgrade", (req, sock) => {
+    sock.on("error", () => {});
+    if (!localNet(req.socket.remoteAddress)) return sock.destroy();
+    let url; try { url = new URL(req.url, "http://x"); } catch (_) { return sock.destroy(); }
+    if (url.pathname !== "/api/retro/flux") return sock.end("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
+    RT.upgrade(req, sock, url, who(req, url), (id) => { const it = S.lib.byId.get(String(id || "")); return it && it.kind === "game" && it.file && libFile(it.file) ? { id: it.id, sys: it.sys, file: it.file, title: it.pub && it.pub.title } : null; });
+  });
   S.server = server;
   S.start = async () => {
     // la bibliothèque gardée, relue AVANT d'écouter : la page l'a tout de suite, l'analyse suit en arrière-plan
@@ -963,7 +976,7 @@ function createServer(opt = {}) {
         w.on("error", () => {}); watchers.push(w); } catch (_) {}
     }
   }
-  S.stop = async () => { clearTimeout(watchT); SG.stop(); watchers.forEach((w) => { try { w.close(); } catch (_) {} }); if (ficheRetry) clearTimeout(ficheRetry); MA.stop(); clearInterval(roomSweep); clearInterval(ficheTimer); OSR.stop(); TEL.stop(); await stopPlayer(); for (const c of S.clients) { try { c.end(); } catch (_) {} } await new Promise((r) => server.close(r)); };
+  S.stop = async () => { RT.stopAll(); clearTimeout(watchT); SG.stop(); watchers.forEach((w) => { try { w.close(); } catch (_) {} }); if (ficheRetry) clearTimeout(ficheRetry); MA.stop(); clearInterval(roomSweep); clearInterval(ficheTimer); OSR.stop(); TEL.stop(); await stopPlayer(); for (const c of S.clients) { try { c.end(); } catch (_) {} } await new Promise((r) => server.close(r)); };
   return S;
 }
 
@@ -973,7 +986,7 @@ function writeJson(f, v) { try { fs.writeFileSync(f + ".tmp", JSON.stringify(v, 
 function sha(s) { return crypto.createHash("sha256").update(String(s)).digest("hex"); }
 // ce qu'un invité (ami d'une séance, accès 2 jours) a le droit de faire : regarder, écouter, jouer, être dans la séance
 // (jamais les BIOS des consoles : ils viennent des consoles de la maison et ne doivent pas en sortir)
-const GUEST_READ = /^\/api\/(lien|stream|library|scan|now|probe\/[^/]+|intro\/[^/]+|prepare|captures\/[^/]+|seances|pad|jeux\/(?!bios\/).+|saves\/.+|lyrics\/.+|eq|cards|party|poke|health\/ui|emulators|posters\/.+|system|storage|smart|fiche-plus\/[^/]+)$/;
+const GUEST_READ = /^\/api\/(lien|stream|retro|library|scan|now|probe\/[^/]+|intro\/[^/]+|prepare|captures\/[^/]+|seances|pad|jeux\/(?!bios\/).+|saves\/.+|lyrics\/.+|eq|cards|party|poke|health\/ui|emulators|posters\/.+|system|storage|smart|fiche-plus\/[^/]+)$/;
 const GUEST_WRITE = /^\/api\/(room|pad|pad\/in|prepare|saves\/.+|jeux\/scores\/[^/]+|crash|poke)$/;
 function guestAllowed(p, method) {
   if (!p.startsWith("/api/")) return true;   // médias, sous-titres, vignettes, page : comme tout appareil relié
