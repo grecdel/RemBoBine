@@ -4189,7 +4189,7 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
   function configHtml() {
     return `<div class="row-btns"><button class="btn" type="button" id="copycfg">Copier la configuration (JSON)</button><button class="btn" type="button" id="resetall">${state.resetArmed ? "Confirmer la réinitialisation" : "Réinitialiser tous les paramètres"}</button></div>
       <details class="cfg"><summary>Voir le fichier de configuration</summary><pre class="cfgjson" id="cfgjson">${esc(JSON.stringify(exportCfg(), null, 2))}</pre></details>
-      <p class="note">C'est ce fichier (~/.config/rembobine/config.json) que l'application Linux lira.</p>
+      ${surAndroid() ? "" : `<p class="note">C'est ce fichier (~/.config/rembobine/config.json) que l'application Linux lira.</p>`}
       <h4 class="fh">Sauvegarde complète</h4>
       <p class="note" style="margin:4px 0 10px">Profils, favoris, listes, historique, file de la soirée, notes, touches et réglages, dans un seul fichier. Pratique pour changer de PC ou réinstaller.</p>
       <div class="row-btns"><button class="btn" type="button" id="copyFull">Copier la sauvegarde complète</button><button class="btn" type="button" id="importBtn">Importer un fichier…</button><button class="btn" type="button" id="pasteBtn">Coller une sauvegarde</button></div>
@@ -4197,7 +4197,7 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
       <div id="pasteBox" hidden style="margin-top:10px"><textarea class="note-in" id="pasteIn" rows="6" spellcheck="false" placeholder='{ "rembobine": 2, … }' aria-label="Sauvegarde à coller"></textarea><div class="row-btns" style="margin-top:8px"><button class="btn primary" type="button" id="pasteOk">Restaurer</button></div></div>
       <p class="err" id="importErr" hidden></p>
       <pre class="cfgjson" id="fulljson" hidden></pre>
-      <p class="note">Sur Linux : Rembobine écrit aussi une sauvegarde chaque semaine dans ~/.config/rembobine/backups/.</p>`;
+      ${surAndroid() ? "" : `<p class="note">Sur Linux : Rembobine écrit aussi une sauvegarde chaque semaine dans ~/.config/rembobine/backups/.</p>`}`;
   }
   const TOKENS = /(\d{3,4}p|x26[45]|blu-?ray|web-?dl|hdtv|multi|truefrench|\[!\]|\((?:europe|usa|japan)\))/i;
   function qualityHtml() {
@@ -4211,7 +4211,7 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
       ${dupes.length ? `<h4 class="fh">Doublons</h4><div class="qlist">${dupes.map(g => `<div class="qitem"><b>${esc(g[0].title)}${g[0].year ? ` (${esc(g[0].year)})` : ""}</b><small>${g.length} fichiers : ${g.map(x => esc(x.path.split("/").pop() + (x.quality ? " · " + x.quality : ""))).join(" · ")}</small></div>`).join("")}</div>` : ""}
       ${messy.length ? `<h4 class="fh">Noms à corriger</h4><div class="qlist">${messy.slice(0, 40).map(i => `<div class="qitem"><b>${esc(i.raw || i.title)}</b><small>Renommer en « ${esc(sugg(i))} »</small></div>`).join("")}</div>` : ""}
       ${!dupes.length && !messy.length ? `<p class="note">Aucun doublon ni nom suspect.</p>` : `<div class="row-btns"><button class="btn" type="button" data-act="fixNames">Corriger les noms…</button></div>`}
-      <p class="note">Dans l'application Linux, chaque correction demande confirmation avant de renommer un fichier.</p>`;
+      ${surAndroid() ? "" : `<p class="note">Dans l'application Linux, chaque correction demande confirmation avant de renommer un fichier.</p>`}`;
   }
   function syncHtml() {
     const last = state.sync.last;
@@ -4242,6 +4242,10 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
     return id === "pads" ? padsHtml() : id === "keys" ? keysHtml() : id === "quality" ? qualityHtml() : id === "sync" ? syncHtml() : id === "profiles" ? profilesHtml() : id === "stats" ? statsHtml() : id === "emus" ? emusHtml() : id === "eggtest" ? `<div class="frow"><div class="fl"><label for="eggPick">Voir une surprise maintenant</label></div><div class="fc"><select id="eggPick">${EGGS.filter(([, l]) => !l.startsWith("Halloween")).map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}</select><button class="btn" type="button" id="eggGo">Voir</button></div></div>` : id === "codecs" ? codecsHtml() : id === "saves" ? savesHtml() : id === "devices" ? devicesHtml() : configHtml();
   }
 
+  // la note « Prototype » ne parle que de la page dans un navigateur : ni dans « Mes signalements » (rien à voir avec les
+  // réglages), ni dans l'appli Android (pas d'« application Linux » derrière)
+  const surAndroid = () => { try { return !!((window.gamebox && window.gamebox.android) || (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GameboxFiles)); } catch (_) { return false; } };
+  const protoVu = (id) => id !== "signal" && !surAndroid();
   function renderSettings(keepScroll) {
     const sec = SETTINGS.find(s => s.id === state.stab) || SETTINGS[0];
     const old = keepScroll ? $("spanel").querySelector(".scontent")?.scrollTop : 0;
@@ -4249,7 +4253,7 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
       <button class="x" type="button" id="sclose" aria-label="Fermer les paramètres">×</button>
       <nav class="snav" aria-label="Catégories de paramètres"><h2>Paramètres</h2>${SETTINGS.map(s => `<button type="button" data-stab="${s.id}" aria-selected="${s.id === sec.id}">${esc(s.title)}</button>`).join("")}<button type="button" class="ssignal" data-sg-ouvrir="page">⚑ Signaler un problème</button>${window.gamebox && window.gamebox.quit ? `<button type="button" class="squit" data-quitapp="1">⏻ Quitter Rembobine</button>` : ""}</nav>
       <div class="scontent"><h3>${esc(sec.title)}</h3><p class="intro">${esc(sec.intro)}</p>
-        <p class="proto">Prototype : les réglages sont enregistrés dans ce navigateur. Ceux marqués « actif ici » s'appliquent déjà, les autres seront lus par l'application Linux.</p>
+        ${protoVu(sec.id) ? `<p class="proto">Prototype : les réglages sont enregistrés dans ce navigateur. Ceux marqués « actif ici » s'appliquent déjà, les autres seront lus par l'application Linux.</p>` : ""}
         ${sec.fields.map(fieldHtml).join("")}</div>`;
     if (old) $("spanel").querySelector(".scontent").scrollTop = old;
     if (state.wiz) renderWiz();
@@ -5092,7 +5096,7 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
       body.rl .hero{padding-top:72px}
       body.rl .libban{padding-top:26px!important}
       body.rl .empty{padding-top:72px}
-      body.rl #gbxEmpty,body.rl .osdisk{left:calc(50% + var(--rlw) / 2)!important}
+      body.rl .osdisk{left:calc(50% + var(--rlw) / 2)!important}
       body.rl .acBubble,body.rl #rbsCineBadge,body.rl #telOv{left:calc(var(--rlw) + 16px)!important}
       /* la pastille « Nouvelle version détectée » (et son avis) : à droite du rail, en bas ; cachée quand le menu est ouvert */
       body.rl .majpill{left:calc(var(--rlw) + 16px)!important;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)!important;max-width:min(380px,calc(100vw - var(--rlw) - 32px))}
@@ -5157,6 +5161,13 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
       body.rl #rlLib:hover{color:var(--fg);background:color-mix(in srgb,var(--fg) 8%,transparent)}
       body.rl .topbar #rlLib:focus-visible{outline:2px solid var(--fg);outline-offset:-2px;background:color-mix(in srgb,var(--fg) 13%,transparent);color:var(--fg)}
       body.rl.kiosk #rlLib{display:none}
+      /* « Mise à jour disponible » : cachée tant qu'aucune version n'attend ; replié, une pastille sur l'icône */
+      #rlMaj{display:none}
+      body.rl.majon #rlMaj{display:flex;position:relative;margin-top:auto;color:color-mix(in srgb,var(--accent) 85%,#fff);font-weight:700}
+      body.rl.majon #settingsBtn{margin-top:0}
+      body.rl #rlMaj .rl-tx{display:inline}
+      body.rl #rlMaj .rl-dot{position:absolute;left:32px;top:calc(50% - 15px);width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--bg)}
+      body.rl:has(#acKids) #rlMaj{display:none}
       /* la pastille du profil (repliée), la carte du profil (ouverte) */
       body.rl #profileBtn{display:grid;grid-template-columns:40px minmax(0,1fr) 18px;column-gap:12px;align-content:center;align-items:center;flex:none;height:var(--rlpr);margin:var(--rlpm) 12px 0;padding:0 6px 0 4px;
         border:1px solid transparent;border-radius:14px;background:none;color:var(--fg);text-align:left;white-space:nowrap;overflow:hidden;transition:background-color .15s,border-color .15s}
@@ -5192,6 +5203,8 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
       [["nightBtn", "Mode soirée"], ["musicBtn", "Musique d'ambiance"]].forEach(([id, t]) => { const l = $(id) && $(id).querySelector(".lbl"); if (l) l.insertAdjacentHTML("afterend", `<span class="rl-tx">${esc(t)}</span>`); });
       // « Mes dossiers » : un bouton à part, juste après Paramètres (ordre ↑ ↓ et Tab), qui ouvre Paramètres › Bibliothèque
       const sb = $("settingsBtn"); if (sb) sb.insertAdjacentHTML("afterend", `<button class="rl-lib" id="rlLib" type="button">Mes dossiers</button>`);
+      // « Mise à jour disponible » (seulement quand une version attend : body.majon), juste au-dessus de Paramètres
+      if (sb) sb.insertAdjacentHTML("beforebegin", `<button class="rl-it rl-maj" id="rlMaj" type="button" aria-label="Mise à jour disponible">${ICO('<path d="M12 4v10.5"/><path d="M7.5 10 12 14.5 16.5 10"/><path d="M5 19.5h14"/>', 24)}<i class="rl-dot" aria-hidden="true"></i><span class="rl-tx">Mise à jour disponible</span></button>`);
       const pb = $("profileBtn"); if (pb) pb.insertAdjacentHTML("beforeend", `<span class="rl-sub" id="rlProf">Changer de profil</span>${ICO('<path d="M9 6l6 6-6 6"/>', 18, "rl-chev")}`);
       ["searchBtn", "randomBtn", "nightBtn", "musicBtn", "settingsBtn"].forEach(id => { const b = $(id); if (b) b.classList.add("rl-it"); });
       document.body.insertAdjacentHTML("beforeend", `<div id="rlScrim" aria-hidden="true"></div>`);
@@ -5259,6 +5272,7 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
         RL.moved = false;
       }
       if (lib && g.nextElementSibling !== lib) g.after(lib);   // « Mes dossiers » suit toujours Paramètres
+      const mj = $("rlMaj"); if (mj && g.previousElementSibling !== mj) g.before(mj);   // « Mise à jour » juste au-dessus
     }
     // une icône par onglet (cachée hors du rail) ; « 3D » s'appelle « Vitrine 3D » dans le rail
     function rlTabs() {
@@ -5387,6 +5401,7 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
         // choisi au clavier (Espace : le focus est encore sur le bouton) : comme Entrée, le menu se referme avant la fenêtre
         if (document.activeElement === b && !b.classList.contains("tab")) { rlClose(); RL.back = true; }
         if (b.id === "rlLib") { state.stab = "lib"; RL.lib = true; openSettings(); }   // « Mes dossiers » : Paramètres › Bibliothèque
+        if (b.id === "rlMaj") { try { if (window.rbbMaj) window.rbbMaj(); } catch (_) {} }      // la fenêtre de mise à jour
         setTimeout(() => {
           rlClose();
           if (RL.lib) { RL.lib = false; const s = $("rlScan"); if (s && !$("sscrim").hidden) { s.focus(); s.scrollIntoView({ block: "nearest" }); } }
@@ -6925,13 +6940,17 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
   function majPill() {
     const S = MAJ.st, L = S && S.last, P = (S && S.prog) || {}, run = !!S && majEnCours(P, S.busy);
     let b = $("majPill");
-    if (!S || !majMoteur() || majEnfant() || !(run || (L && L.available))) { document.body.classList.remove("majon"); if (b) { if (document.activeElement === b) try { updateFocus(true); } catch (_) {} b.remove(); } return; }
+    const on0 = document.body.classList.contains("majon"), reflow = () => { if (on0 !== document.body.classList.contains("majon")) setTimeout(() => { try { dispatchEvent(new Event("resize")); } catch (_) {} }, 0); };
+    if (!S || !majMoteur() || majEnfant() || !(run || (L && L.available))) { document.body.classList.remove("majon"); reflow(); if (b) { if (document.activeElement === b) try { updateFocus(true); } catch (_) {} b.remove(); } return; }
     if (!b) { b = document.createElement("button"); b.id = "majPill"; b.type = "button"; b.className = "majpill"; document.body.appendChild(b); b.addEventListener("click", () => rbbMaj()); }
-    document.body.classList.add("majon");
+    document.body.classList.add("majon"); reflow();
     const v = (run && P.version) || (L && L.latest) || "";
     const txt = !run ? `Nouvelle version détectée · ${v}` : P.etape === "telechargement" ? `Mise à jour · ${P.pct || 0} %` : P.etape === "verification" ? "Mise à jour · vérification"
       : P.etape === "installation" ? "Mise à jour · installation" : P.etape === "redemarrage" ? "Rembobine redémarre…" : "Mise à jour · préparation";
     const key = txt + (run ? "1" : "0");
+    b.dataset.v = v; b.dataset.run = run ? "1" : "";
+    // la même nouvelle dans le menu de gauche (PC, TV) ; le menu ☰ du téléphone la lit à son ouverture
+    { const rm = document.getElementById("rlMaj"), t = rm && rm.querySelector(".rl-tx"); if (t) { const l = run ? "Mise à jour en cours" : "Mise à jour disponible"; if (t.textContent !== l) t.textContent = l; rm.setAttribute("aria-label", `${l}${v ? ` : ${v}` : ""}`); } }
     if (b.dataset.k !== key) {
       b.dataset.k = key; b.classList.toggle("run", run);
       b.innerHTML = `<span class="ico">${MAJ_ICO}</span><span class="tx">${esc(txt)}</span>${run ? `<span class="bar"><i style="--p:${majPct(P)}%"></i></span>` : ""}`;
@@ -7213,13 +7232,12 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
       .majavis.out{opacity:0}
       @keyframes majIn{from{transform:translateY(14px);opacity:0}}
       @media (prefers-reduced-motion:reduce){.majpill{animation:none}.majpill .bar i,.majp .majbar i{transition:none}}
-      body.tphone .majpill{bottom:calc(env(safe-area-inset-bottom,0px) + 84px)}
+      body.tphone .majpill{bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
       body:has(#acKids) #majPill{display:none}
       @media (min-width:900px){body.majon .hint,body.majon .shint{padding-left:min(400px,calc(100vw - 480px))}}
       .majp .majpied{display:grid;gap:14px}
       body.majon #main::after{content:"";display:block;height:128px}
       #bpanel:has(.majp){width:min(640px,100%)}
-      body:has(#bpanel .majp) #gbxEmpty{display:none}
       .majp .majbody{display:grid;gap:14px;min-width:0}.majp .majbody .fh{margin:0 0 2px}
       .majp .majv{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
       .majp .majv span{display:flex;flex-direction:column;gap:2px;padding:10px 16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-width:130px}
@@ -10935,6 +10953,27 @@ ${notes.slice(0, 6).map(n => { const pc = Number(n.pct);
       ${xmasTreeHere() ? "" : `<ellipse id="lglow" cx="1180" cy="320" rx="210" ry="250" fill="url(#gLamp)"/>`}
       ${xmasTreeHere() ? "" : `<g ${hsAttrs("cal", 1122, 398, 360, "Le calendrier")}><g transform="translate(1090 360)"><rect width="64" height="76" rx="3" fill="#efece4"/><rect width="64" height="18" rx="3" fill="#c0392b"/><text x="32" y="13" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">${new Date().toLocaleDateString("fr-FR", { month: "short" }).toUpperCase()}</text><text x="32" y="54" text-anchor="middle" font-size="30" fill="#2a2326" font-weight="700">${new Date().getDate()}</text><text x="32" y="70" text-anchor="middle" font-size="8" fill="#6a5f62">${new Date().toLocaleDateString("fr-FR", { weekday: "long" })}</text></g></g>`}`;
   }
+  // Le plaid jeté sur le dossier du canapé (vu de dos) : il épouse le haut du dossier, retombe derrière avec des plis,
+  // une épaisseur au bord, un ourlet à franges qui pend et une ombre douce. x = bord gauche (coordonnées du dessin),
+  // haut = haut du dossier de l'époque (plaidTop), deux couleurs + rayures facultatives.
+  const PLAID_TOP = { "Années 1930-40": 572, "Gothique": 572, "Années 50": 590, "Années 60": 566, "Années 70": 598, "Années 80": 576, "Années 90": 568,
+    "Années 2000": 578, "Années 2010": 584, "Aujourd'hui (minimaliste)": 618, "Cyberpunk": 582, "Post-apocalyptique": 586, "Chaumière magique": 548 };
+  function plaidTop() { try { const k = rbsEraOv || RBS_ERA.film || rbsEraRandom() || C("salonEra", "Aujourd'hui"); return PLAID_TOP[k] || 574; } catch (_) { return 574; } }
+  function plaidSvg(x, T, c1, c2, rayure, id) {
+    const L = Math.max(60, Math.min(108, 706 - T)), f = (n) => n.toFixed(1);
+    const body = `M0 14 C6 2 36 -4 60 -3 C80 -2 92 4 98 16 C102 ${f(L * .4)} 98 ${f(L * .75)} 104 ${f(L)} C88 ${f(L + 8)} 64 ${f(L + 6)} 50 ${f(L - 2)} C40 ${f(L + 6)} 24 ${f(L + 4)} 16 ${f(L - 4)} C18 ${f(L * .7)} 12 ${f(L * .45)} 8 ${f(L * .3)} C6 ${f(L * .2)} 2 22 0 14 Z`;
+    const band = (y, w) => `<path d="M-6 ${f(y)} C30 ${f(y + 4)} 70 ${f(y - 2)} 112 ${f(y + 3)}" stroke="${rayure}" stroke-width="${w}" fill="none"/>`;
+    let fr = ""; for (let i = 0; i < 8; i++) { const xx = 20 + i * 11, yy = L + (i < 3 ? 1 : i < 5 ? -1 : 4); fr += `<path d="M${xx} ${f(yy)} l${i % 2 ? 1 : -1} 6" stroke="${c2}" stroke-width="1.6" stroke-linecap="round"/>`; }
+    return `<g aria-hidden="true" transform="translate(${x} ${T})"><defs><clipPath id="${id}"><path d="${body}"/></clipPath></defs>
+      <path d="${body}" transform="translate(6 5)" fill="rgba(0,0,0,.28)"/><path d="${body}" fill="${c1}"/>
+      <g clip-path="url(#${id})">${rayure ? band(L * .36, 6) + band(L * .36 + 9, 2) + band(L * .74, 6) + band(L * .74 + 9, 2) : ""}
+        <path d="M46 18 C50 ${f(L * .4)} 44 ${f(L * .7)} 50 ${f(L)}" stroke="#000" stroke-width="10" stroke-linecap="round" fill="none" opacity=".2"/>
+        <path d="M80 16 C84 ${f(L * .5)} 82 ${f(L * .8)} 90 ${f(L + 4)}" stroke="#000" stroke-width="7" stroke-linecap="round" fill="none" opacity=".16"/>
+        <path d="M30 22 C32 ${f(L * .5)} 28 ${f(L * .75)} 32 ${f(L)}" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".1"/>
+        <path d="M2 21 C30 13 70 13 98 22" stroke="#000" stroke-width="3" fill="none" opacity=".25"/>
+        <path d="M0 ${f(L - 8)} C30 ${f(L - 2)} 70 ${f(L - 4)} 104 ${f(L - 6)} L110 ${f(L + 12)} L-6 ${f(L + 12)} Z" fill="#000" opacity=".14"/></g>
+      <path d="M0 14 C6 2 36 -4 60 -3 C80 -2 92 4 98 16" stroke="#fff" stroke-width="2" fill="none" opacity=".22"/>${fr}</g>`;
+  }
   function middleFront() {
     const sp = specialDay(), s = decoSeason(), lf = (() => { try { return lifeNow(); } catch (_) { return null; } })();
     const sofa2d = `<g ${hsAttrs("couch", 500, 640, 560, "Le canapé")}>
@@ -10945,7 +10984,7 @@ ${notes.slice(0, 6).map(n => { const pc = Number(n.pct);
         <path d="M312 612 Q316 596 338 594 L662 594 Q684 596 688 612" fill="none" stroke="#7a5d88" stroke-width="3" stroke-linecap="round"/>
         <path d="M436 600 L432 716 M564 600 L568 716" stroke="#2a1f30" stroke-width="2" opacity=".6"/>
         <rect x="290" y="604" width="40" height="10" rx="5" fill="#57405f"/><rect x="670" y="604" width="40" height="10" rx="5" fill="#57405f"/>`)}
-        ${lf && lf.extra === "blanket" ? `<path d="M560 572 Q610 566 640 590 L652 676 Q620 690 596 668 L588 600 Q570 590 556 596 Z" fill="#c49a58"/><path d="M596 610 L604 664 M620 606 L630 672" stroke="#a37d42" stroke-width="3"/>` : ""}
+        ${lf && lf.extra === "blanket" && decoSeason() !== "Noël" ? plaidSvg(574, plaidTop(), "#c49a58", "#8a6a34", "", "plaidVie") : ""}
         ${lf && lf.extra === "jacket" ? `<path d="M360 572 L420 566 L436 600 L428 650 L392 654 L380 604 Z" fill="#3a4a6e"/><path d="M420 566 L436 600" stroke="#2a3655" stroke-width="3"/>` : ""}
       </g>`;
     const cat2d = (() => { const L = (() => { try { return lifeDay(); } catch (_) { return {}; } })(), at = L.cat === "sofa" ? [500, 566] : L.cat === "rug" ? [1150, 704] : null; if (!at) return "";
@@ -13003,16 +13042,29 @@ ${notes.slice(0, 6).map(n => { const pc = Number(n.pct);
           const yb = -30 - k * (H - 40) / tiers, yt = yb - (H - 40) / tiers - 34, w = 150 - k * 22;
           t += `<path d="M${-w} ${yb} Q${-w * .5} ${yb - 10} 0 ${yt} Q${w * .5} ${yb - 10} ${w} ${yb} Q${w * .5} ${yb + 6} 0 ${yb + 2} Q${-w * .5} ${yb + 6} ${-w} ${yb} Z" fill="${k % 2 ? "#1d6b3a" : "#1a5f34"}"/><path d="M${-w * .7} ${yb - 4} Q0 ${yb - 22} ${w * .2} ${yt + 30}" stroke="#13482a" stroke-width="3" fill="none" opacity=".5"/>`;
         }
-        // guirlandes dorées scintillantes
-        for (let k = 0; k < 5; k++) { const y = -70 - k * 80, w = 128 - k * 22; t += `<path d="M${-w} ${y} Q0 ${y + 26} ${w} ${y - 22}" stroke="#e8c15a" stroke-width="3.2" fill="none" class="tinsel"/><path d="M${-w} ${y} Q0 ${y + 26} ${w} ${y - 22}" stroke="#fff3b0" stroke-width="1" fill="none" opacity=".6"/>`; }
-        // boules de Noël
-        for (let i = 0; i < 44; i++) { const yy = -60 - R(i) * (H - 110), half = Math.max(8, 142 - (-yy) * .3), x = (R(i + 50) * 2 - 1) * half * .82, r = 5 + R(i + 9) * 4, c = ["#d4142a", "#e8c15a", "#3a6fd8", "#c8c8d8", "#a13ad8", "#2fa86a"][i % 6];
+        // la vraie largeur du sapin à la hauteur y (la plus large de ses étages à cette hauteur) : guirlandes, boules, sucres
+        // d'orge et lumières restent DANS la silhouette, posés sur les branches (le dessin est en coordonnées de la pièce :
+        // il suit tout seul la taille de l'écran et le zoom du salon)
+        const half = (y) => { let m = 0;
+          for (let k = 0; k < tiers; k++) { const yb = -30 - k * (H - 40) / tiers, yt = yb - (H - 40) / tiers - 34, w = 150 - k * 22; if (y > yb || y < yt) continue;
+            let a = 0, b = 1; for (let n = 0; n < 22; n++) { const u = (a + b) / 2, yu = (1 - u) * (1 - u) * yb + 2 * u * (1 - u) * (yb - 10) + u * u * yt; if (yu > y) a = u; else b = u; }
+            m = Math.max(m, w * (1 - (a + b) / 2)); }
+          return m; };
+        // le bas de chaque étage (là où les branches sont larges) : c'est là qu'on accroche tout
+        const ybOf = (k) => -30 - k * (H - 40) / tiers;
+        // guirlandes dorées scintillantes, d'un bord à l'autre du sapin (elles s'arrêtent sur les branches du bord)
+        for (let k = 0; k < 5; k++) { const yb = ybOf(k); let d = "";
+          for (let n = 0; n <= 28; n++) { const u = n / 28, yy = (1 - u) * (1 - u) * (yb - 9) + 2 * u * (1 - u) * (yb + 4) + u * u * (yb - 20), x = (2 * u - 1) * Math.max(0, half(yy) - 6);
+            d += (n ? " L" : "M") + x.toFixed(1) + " " + yy.toFixed(1); }
+          t += `<path d="${d}" stroke="#e8c15a" stroke-width="3.2" fill="none" stroke-linejoin="round" class="tinsel"/><path d="${d}" stroke="#fff3b0" stroke-width="1" fill="none" stroke-linejoin="round" opacity=".6"/>`; }
+        // boules de Noël (accrochées sous une branche : la boule entière reste dans le sapin)
+        for (let i = 0; i < 44; i++) { const tk = Math.min(tiers - 1, Math.floor(R(i + 7) * tiers)), r = 5 + R(i + 9) * 4, yy = ybOf(tk) - 12 - R(i) * 30, hw = Math.max(0, Math.min(half(yy - r - 3), half(yy + r)) - r - 4), x = (R(i + 50) * 2 - 1) * hw * .9, c = ["#d4142a", "#e8c15a", "#3a6fd8", "#c8c8d8", "#a13ad8", "#2fa86a"][i % 6];
           t += `<line x1="${x}" y1="${yy - r - 3}" x2="${x}" y2="${yy - r}" stroke="#d9b45a" stroke-width="1"/><circle cx="${x}" cy="${yy}" r="${r}" fill="${c}"/><circle cx="${x - r * .35}" cy="${yy - r * .35}" r="${r * .32}" fill="#fff" class="orn-shine" style="animation-delay:${(R(i + 3) * 4).toFixed(2)}s"/>`; }
         // sucres d'orge
-        for (let i = 0; i < 7; i++) { const yy = -90 - R(i + 77) * (H - 160), half = 128 - (-yy) * .27, x = (R(i + 33) * 2 - 1) * half * .7;
+        for (let i = 0; i < 7; i++) { const yy = ybOf(Math.min(tiers - 1, i % 5)) - 22 - R(i + 77) * 14, hw = Math.max(0, Math.min(half(yy - 6), half(yy + 12)) - 14), x = (R(i + 33) * 2 - 1) * hw * .85 - 4;
           t += `<path d="M${x} ${yy + 12} L${x} ${yy} Q${x} ${yy - 6} ${x + 5} ${yy - 6} Q${x + 9} ${yy - 6} ${x + 9} ${yy - 1}" stroke="#fff" stroke-width="3" fill="none"/><path d="M${x} ${yy + 12} L${x} ${yy} Q${x} ${yy - 6} ${x + 5} ${yy - 6} Q${x + 9} ${yy - 6} ${x + 9} ${yy - 1}" stroke="#d4142a" stroke-width="3" fill="none" stroke-dasharray="2 2"/>`; }
         // lumières : certaines clignotent, d'autres scintillent, d'autres ondulent
-        for (let i = 0; i < 80; i++) { const k = i / 80, yy = -50 - k * (H - 90), half = 142 - k * (H - 90) * .31, x = Math.sin(i * 1.9) * half * .9, kind = i % 3;
+        for (let i = 0; i < 80; i++) { const k = i / 80, yy = ybOf(i % tiers) - 4 - R(i + 140) * 34, x = Math.sin(i * 1.9) * Math.max(0, half(yy) - 5) * .92, kind = i % 3;
           t += `<circle class="${kind === 0 ? "bulb" : kind === 1 ? "twk" : "wave"}" cx="${x}" cy="${yy}" r="2.6" fill="${kind === 1 ? "#fff1c4" : cols[i % 5]}" style="animation-delay:${kind === 2 ? (k * 3).toFixed(2) : (R(i) * 2).toFixed(2)}s"/>`; }
         // l'étoile et son halo
         const sy = -H - 8;
@@ -13026,14 +13078,18 @@ ${notes.slice(0, 6).map(n => { const pc = Number(n.pct);
       // la table basse du 24 au soir : cookies, verre de lait, carotte (et ce qu'il en reste le 25)
       if (X.cookies || X.eaten) {
         const e = X.eaten;
-        o += `<g aria-hidden="true" transform="translate(1690 614)"><ellipse rx="26" ry="6" fill="#f4f1ea"/><ellipse rx="20" ry="4" fill="#e9e2cf"/>${(e ? [[-6, -3]] : [[-10, -4], [2, -5], [12, -3]]).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="#c98a4a"/><circle cx="${x - 2}" cy="${y - 1}" r="1.3" fill="#4a2a14"/><circle cx="${x + 2}" cy="${y + 1}" r="1.3" fill="#4a2a14"/>`).join("")}${e ? `<path d="M-4 -3 a7 7 0 0 1 4 -6" stroke="#f4f1ea" stroke-width="3"/>${Array.from({ length: 8 }, (_, i) => `<circle cx="${-16 + i * 4}" cy="${(i % 3) - 2}" r="1" fill="#c98a4a"/>`).join("")}` : ""}
+        o += `<g aria-hidden="true" transform="translate(1646 638)"><ellipse cy="2.5" rx="29" ry="6" fill="rgba(0,0,0,.28)"/><ellipse cx="-34" cy="1" rx="10" ry="2.6" fill="rgba(0,0,0,.3)"/><ellipse rx="26" ry="6" fill="#f4f1ea"/><ellipse rx="20" ry="4" fill="#e9e2cf"/>${(e ? [[-6, -3]] : [[-10, -4], [2, -5], [12, -3]]).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="#c98a4a"/><circle cx="${x - 2}" cy="${y - 1}" r="1.3" fill="#4a2a14"/><circle cx="${x + 2}" cy="${y + 1}" r="1.3" fill="#4a2a14"/>`).join("")}${e ? `<path d="M-4 -3 a7 7 0 0 1 4 -6" stroke="#f4f1ea" stroke-width="3"/>${Array.from({ length: 8 }, (_, i) => `<circle cx="${-16 + i * 4}" cy="${(i % 3) - 2}" r="1" fill="#c98a4a"/>`).join("")}` : ""}
           <g transform="translate(-34 0)"><path d="M-7 0 L-8 -26 L8 -26 L7 0 Z" fill="rgba(255,255,255,.5)" stroke="rgba(255,255,255,.75)"/>${e ? `<path d="M-7 -2 L-7 -6 L7 -6 L7 -2 Z" fill="#fbfbf7"/>` : `<path d="M-7.5 -2 L-7.8 -21 L7.8 -21 L7.5 -2 Z" fill="#fbfbf7"/>`}</g>
           <g transform="translate(36 -2) rotate(-14)"><path d="M0 0 L${e ? 18 : 28} -3 L${e ? 18 : 28} 3 Z" fill="#ff8a2a"/><path d="M0 0 l-6 -5 M0 0 l-7 0 M0 0 l-6 5" stroke="#3f8f3a" stroke-width="2"/>${e ? `<path d="M18 -3 q3 3 0 6" stroke="#ffb46a" stroke-width="2" fill="none"/>` : ""}</g>
-          <rect x="-46" y="10" width="40" height="13" rx="2" fill="#f4f1ea" transform="rotate(-4)"/><text x="-26" y="19.5" text-anchor="middle" font-size="7" fill="#8f1d24" transform="rotate(-4)">${e ? "Merci !" : "Pour le Père Noël"}</text></g>`;
+          <rect x="-76" y="4" width="62" height="12" rx="2" fill="#f4f1ea" transform="rotate(-4)"/><text x="-45" y="12.6" text-anchor="middle" font-size="6.5" fill="#8f1d24" transform="rotate(-4)">${e ? "Merci !" : "Pour le Père Noël"}</text></g>`;
       }
       // pommes de pin et bougies rouges sur la table, plaid de Noël sur le canapé, crèche sur le meuble télé
-      o += `<g aria-hidden="true">${[[1440, 616], [1462, 618]].map(([x, y]) => `<ellipse cx="${x}" cy="${y - 6}" rx="6" ry="8" fill="#6b4226"/><path d="M${x - 5} ${y - 10} l10 0 M${x - 5} ${y - 5} l10 0 M${x - 4} ${y - 1} l8 0" stroke="#3f2614" stroke-width="1.2"/>`).join("")}
-        <path d="M1180 574 Q1240 566 1268 590 L1280 676 Q1246 690 1222 668 L1214 600 Q1196 590 1176 596 Z" fill="#a51d24"/><path d="M1186 586 L1270 584 M1198 612 L1272 610 M1206 640 L1276 638" stroke="#f4f1ea" stroke-width="4" stroke-dasharray="6 5"/></g>`;
+      // (pommes de pin couchées sur le plateau, côté gauche, avec leur petite ombre ; écailles en quinconce)
+      const cone = (x, y, a) => { let sc = ""; for (let r = 0; r < 4; r++) for (let c = 0; c < 3 - (r === 3 ? 1 : 0); c++) { const ex = -9 + r * 5.4, ey = (c - (r === 3 ? .5 : 1)) * 3.4; sc += `<path d="M${(ex - 2).toFixed(1)} ${(ey - 1.6).toFixed(1)} q3.4 1.6 0 3.2" stroke="#3f2614" stroke-width="1.1" fill="none"/>`; }
+        return `<ellipse cx="${x + 1}" cy="${y + 4}" rx="13" ry="2.6" fill="rgba(0,0,0,.35)"/><g transform="translate(${x} ${y}) rotate(${a})"><ellipse rx="12" ry="6" fill="#7a4c2a"/><ellipse cx="-1" cy="-1.5" rx="10" ry="3.6" fill="#94603a"/>${sc}<path d="M12 0 l4 -1" stroke="#5a3a1e" stroke-width="2" stroke-linecap="round"/></g>`; };
+      o += `<g aria-hidden="true">${cone(1436, 640, -6)}${cone(1462, 645, 8)}</g>`;
+      // (sauf sur le banc de la chaumière, qui a déjà son plaid en patchwork)
+      if (plaidTop() !== PLAID_TOP["Chaumière magique"]) o += plaidSvg(1214, plaidTop(), "#a51d24", "#6e0f16", "#f4f1ea", "plaidNoel");
     }
     if (layer === "mantel") {
       // traces de pas de neige sur le plancher, de la cheminée jusqu'au sapin (le matin de Noël)
@@ -14459,8 +14515,9 @@ FETES2D["saison:halloween"] = (() => {
     greet: () => "13 décembre, Sainte-Lucie : la nuit la plus longue de l'ancien calendrier. Une couronne de bougies brille sur la table, à côté des brioches au safran.",
     window: () => G(strawStar(962, 222, 20)),
     front: () => {
-      let o = plate(1602, 614, 26) + lussekatt(1592, 608, .9, -8) + lussekatt(1612, 609, .9, 10) + lussekatt(1602, 600, .85, 0);
-      o += `<g transform="translate(1676 613)"><ellipse rx="40" ry="8" fill="#000" opacity=".22"/></g>` + crown(1680, 604, 1.3);
+      // (l'assiette et la couronne bien posées sur le plateau, sans dépasser du bord du fond ni du côté du sapin)
+      let o = `<ellipse cx="1574" cy="627" rx="29" ry="6.5" fill="#000" opacity=".25"/>` + plate(1574, 624, 26) + lussekatt(1564, 618, .9, -8) + lussekatt(1584, 619, .9, 10) + lussekatt(1574, 610, .85, 0);
+      o += `<g transform="translate(1652 628)"><ellipse rx="36" ry="7" fill="#000" opacity=".28"/></g>` + crown(1652, 621, 1.1);
       return onTable(o);
     },
     mantel: () => G([1458, 1478, 1500].map((x, k) => gingerHeart(x, 309, .42)).join("") + strawStar(1640, 286, 9)),
@@ -17439,16 +17496,26 @@ FETES2D["saison:halloween"] = (() => {
     }
     return { scene: LIFE.find(x => x.id === L.id), extra: L.extra };
   }
+  // (chaque objet posé à plat sur le plateau a sa petite ombre de contact : [x, demi-largeur])
+  const LIFE_OMBRES = { apero: [[42, 10], [2, 8], [19, 7], [-50, 31]], tea: [[-50, 20], [-1, 10], [44, 30]], pizza: [[-38, 38], [38, 9]], work: [[-18, 34], [42, 21], [-73, 8]],
+    game: [[0, 58], [70, 5], [82, 5]], puzzle: [[0, 66], [90, 16]], knit: [[-46, 13], [-20, 10], [36, 36]], gaming: [[-4, 26], [-64, 20], [52, 13], [76, 15]],
+    flowers: [[0, 10], [48, 18]], breakfast: [[-40, 31], [9, 10], [59, 26]] };
   function lifeSvg(id) {
-    const g = (s) => `<g aria-hidden="true">${s}</g>`;
+    const g = (s) => `<g aria-hidden="true">${(LIFE_OMBRES[id] || []).map(([x, rx]) => `<ellipse cx="${x}" cy="-3" rx="${rx}" ry="3" fill="rgba(0,0,0,.3)"/>`).join("")}${s}</g>`;
     if (id === "apero") return g(`<rect x="34" y="-64" width="16" height="58" rx="5" fill="#2c5a34"/><rect x="38" y="-82" width="8" height="20" fill="#2c5a34"/><path d="M-6 -30 h16 l-3 24 h-10 Z" fill="rgba(220,235,245,.7)"/><rect x="-4" y="-18" width="12" height="10" fill="#b8423a"/><path d="M12 -26 h14 l-3 20 h-8 Z" fill="rgba(220,235,245,.7)"/><ellipse cx="-50" cy="-8" rx="30" ry="9" fill="#dcd2c0"/>${[-64, -56, -48, -40].map((x, i) => `<ellipse cx="${x}" cy="${-14 - (i % 2) * 3}" rx="6" ry="3" fill="#f0c75a"/>`).join("")}`);
     if (id === "tea") return g(`<ellipse cx="-50" cy="-22" rx="22" ry="18" fill="#c9d6ee"/><path d="M-30 -24 l18 -8 l-2 6 Z" fill="#c9d6ee"/><rect x="-10" y="-22" width="18" height="16" rx="3" fill="#ece6dc"/><path d="M14 -6 L44 -14 L74 -6 L74 -2 L44 -10 L14 -2 Z" fill="#f4f1e8"/><path d="M14 -2 L74 -2" stroke="#8a2f2f" stroke-width="3"/>`);
-    if (id === "pizza") return g(`<rect x="-70" y="-10" width="70" height="8" fill="#b89060"/><rect x="-70" y="-62" width="70" height="52" fill="#c49a68" transform="skewX(-8)"/><path d="M-60 -10 L-36 -18 L-30 -10 Z M-34 -10 L-14 -17 L-8 -10 Z" fill="#e8913a"/><rect x="30" y="-30" width="14" height="22" rx="3" fill="#c42a22"/>`);
+    if (id === "pizza") return g(`<path d="M-70 -22 L-6 -22 L-8 -54 L-68 -54 Z" fill="#c49a68"/><path d="M-66 -26 L-10 -26 L-11 -50 L-65 -50 Z" fill="#b48a58"/><path d="M-62 -46 h18" stroke="#8a2f2f" stroke-width="2.4"/>
+      <path d="M-76 -4 L0 -4 L-6 -22 L-70 -22 Z" fill="#d8b07a"/><path d="M-76 -4 L0 -4 L0 0 L-76 0 Z" fill="#a8804e"/><path d="M-72 -6 L-4 -6 L-9 -20 L-67 -20 Z" fill="#c89c66"/>
+      <ellipse cx="-38" cy="-13" rx="28" ry="6.2" fill="#e8b55a"/><ellipse cx="-38" cy="-13.5" rx="24" ry="5" fill="#e0782e"/>
+      ${[[-50, -14], [-38, -11], [-26, -15], [-42, -16], [-31, -12]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="2.6" ry="1.3" fill="#a8281e"/>`).join("")}<path d="M-38 -13.5 L-62 -12 M-38 -13.5 L-20 -9 M-38 -13.5 L-36 -18.4" stroke="#c9963e" stroke-width="1"/>
+      <path d="M31 -8 V-30 h14 V-8 Z" fill="#c42a22"/><ellipse cx="38" cy="-8" rx="7" ry="2" fill="#9a1e18"/><ellipse cx="38" cy="-30" rx="7" ry="2" fill="#d8d8dc"/><rect x="33" y="-26" width="3" height="16" fill="#fff" opacity=".22"/>`);
     if (id === "work") return g(`<path d="M-50 -6 h64 l-6 -4 h-52 Z" fill="#3a3c42"/><rect x="-48" y="-52" width="56" height="40" rx="3" fill="#2c2e33"/><rect x="-44" y="-48" width="48" height="32" fill="#8fb6ee"/><path d="M-40 -42 h30 M-40 -36 h40 M-40 -30 h24" stroke="#ffffff" stroke-width="2" opacity=".7"/><rect x="22" y="-12" width="40" height="8" fill="#f2efe6"/><rect x="24" y="-16" width="40" height="5" fill="#ece8dc"/><rect x="-80" y="-20" width="14" height="16" rx="3" fill="#cc4a3a"/>`);
     if (id === "game") return g(`<path d="M-60 -6 L-48 -22 L48 -22 L60 -6 Z" fill="#e2d2a2"/><path d="M-24 -22 L-30 -6 M0 -22 V-6 M24 -22 L30 -6 M-54 -14 H54" stroke="#6b5232" stroke-width="1.5"/><circle cx="-20" cy="-18" r="4" fill="#3a6ee0"/><circle cx="12" cy="-12" r="4" fill="#d83a3a"/><circle cx="30" cy="-17" r="4" fill="#3a6ee0"/><rect x="66" y="-14" width="9" height="9" fill="#fff"/><rect x="78" y="-12" width="9" height="9" fill="#fff"/>`);
     if (id === "puzzle") return g(`<path d="M-70 -6 L-58 -22 L58 -22 L70 -6 Z" fill="#4a4a50"/>${Array.from({ length: 14 }, (_, i) => `<rect x="${-60 + (i % 7) * 12}" y="${-20 + Math.floor(i / 7) * 7}" width="11" height="6" fill="hsl(${(i * 37) % 360} 45% 50%)"/>`).join("")}${[74, 86, 98].map((x, i) => `<rect x="${x}" y="-10" width="9" height="5" fill="hsl(${i * 90} 45% 55%)" transform="rotate(${i * 20} ${x} -8)"/>`).join("")}`);
     if (id === "knit") return g(`<circle cx="-46" cy="-14" r="13" fill="#bf3f4c"/><circle cx="-20" cy="-10" r="10" fill="#efe6d2"/><rect x="0" y="-10" width="70" height="7" rx="3" fill="#bf3f4c"/><path d="M4 -16 L74 -10 M10 -6 L80 -14" stroke="#b8bcc6" stroke-width="2"/>`);
-    if (id === "gaming") return g(`<path d="M-30 -14 C-30 -22 -20 -24 -14 -20 L6 -20 C12 -24 22 -22 22 -14 C22 -6 14 -4 8 -10 L-12 -10 C-18 -4 -30 -6 -30 -14 Z" fill="#202024"/><rect x="-82" y="-26" width="34" height="22" rx="4" fill="#e04a32" transform="rotate(-8 -65 -15)"/><rect x="40" y="-30" width="13" height="24" rx="3" fill="#2ec46a"/><path d="M62 -8 a14 14 0 0 1 28 0" fill="none" stroke="#26262a" stroke-width="5"/>`);
+    if (id === "gaming") return g(`<path d="M-30 -14 C-30 -22 -20 -24 -14 -20 L6 -20 C12 -24 22 -22 22 -14 C22 -6 14 -4 8 -10 L-12 -10 C-18 -4 -30 -6 -30 -14 Z" fill="#202024"/><path d="M-84 -4 L-46 -4 L-50 -16 L-80 -16 Z" fill="#b8341f"/><path d="M-84 -4 L-46 -4 L-46 -2 L-84 -2 Z" fill="#7a1e12"/><path d="M-73 -7 L-57 -7 L-59 -14 L-71 -14 Z" fill="#2a3440"/><circle cx="-79" cy="-9" r="2" fill="#2a2a2e"/><circle cx="-51" cy="-10" r="1.6" fill="#f4f1ea"/>
+      <path d="M41 -4 L63 -4 L60 -12 L44 -12 Z" fill="#2ec46a"/><path d="M41 -4 L63 -4 L63 -2 L41 -2 Z" fill="#1a8a46"/><path d="M47 -6 h10" stroke="#e8f4ec" stroke-width="2"/>
+      <path d="M64 -6 a12 9 0 0 1 24 0" fill="none" stroke="#26262a" stroke-width="5"/><ellipse cx="64" cy="-5" rx="4" ry="2.4" fill="#3a3a40"/><ellipse cx="88" cy="-5" rx="4" ry="2.4" fill="#3a3a40"/>`);
     if (id === "flowers") return g(`<path d="M-8 -6 L-12 -40 L12 -40 L8 -6 Z" fill="rgba(180,215,230,.75)"/>${[[-22, -58, "#f06a8a"], [-6, -66, "#ffd25a"], [10, -60, "#b46ee0"], [22, -52, "#ff8a3a"], [0, -52, "#f4f4f4"]].map(([x, y, c]) => `<line x1="0" y1="-38" x2="${x}" y2="${y}" stroke="#3a7a3a" stroke-width="2"/><circle cx="${x}" cy="${y}" r="7" fill="${c}"/>`).join("")}<rect x="30" y="-12" width="34" height="8" fill="#f2efe6"/><rect x="34" y="-16" width="30" height="5" fill="#e8e2d0" transform="rotate(-6 49 -13)"/>`);
     if (id === "breakfast") return g(`<ellipse cx="-40" cy="-8" rx="30" ry="8" fill="#f2efe8"/><path d="M-60 -10 Q-40 -30 -20 -10 Z" fill="#d79a3c"/><rect x="0" y="-22" width="18" height="16" rx="3" fill="#ece6dc"/><rect x="34" y="-10" width="50" height="6" fill="#dcdad2"/><path d="M38 -8 h40" stroke="#555" stroke-width="1"/>`);
     return "";
@@ -20605,8 +20672,71 @@ FETES2D["saison:halloween"] = (() => {
     document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("#pick,#pick2"); if (b && NAT()) { e.preventDefault(); e.stopPropagation(); openSources(false); } }, true);
     // au lancement de l'appli : relire les dossiers, ou accueillir
     setTimeout(() => { const P = NAT(); if (!P || GBX.base) return; P.info().then(inf => { if ((inf.sources || []).length) nativeScan(true); else openSources(true); }).catch(() => {}); }, 900);
-    // bibliothèque vide : un petit bandeau au-dessus du salon
-    render = ((f) => function () { const r = f.apply(this, arguments); try { if (!state.items.length && state.tab === "all" && !document.getElementById("gbxEmpty")) { const m = $("main"); if (m) { const d = document.createElement("div"); d.id = "gbxEmpty"; d.style.cssText = "position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:60;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 14px;border:1px solid #fff3;border-radius:22px;font-size:14px;background:rgba(18,12,18,.92);box-shadow:0 4px 18px #0008;max-width:calc(100vw - 32px);box-sizing:border-box"; d.innerHTML = `<span>Ta bibliothèque est vide.</span><button class="btn hot" type="button" id="pick2">${NAT() ? "Choisir mes dossiers" : "Scanner un dossier"}</button>`; m.prepend(d); } } } catch (_) {} return r; })(render);
+    // Bibliothèque vide : un encart DANS la rubrique (sous le salon à l'accueil, à la place de la grille ailleurs), jamais une
+    // fenêtre flottante par-dessus le reste. Téléphone et navigateur : « Scanner un dossier » (« Mes dossiers » dans l'appli
+    // Android) ; PC et TV : choisir ses dossiers dans Paramètres › Bibliothèque, ou relier le serveur de la maison.
+    const VIDE = {
+      all: ["Ta bibliothèque est vide", "Ajoute un dossier de films, de séries, de jeux, de musique, de photos ou de livres : Rembobine les range tout seul."],
+      video: ["Aucun film ni série pour l'instant", "Ajoute le dossier où sont rangées tes vidéos (mkv, mp4, avi…)."],
+      game: ["Aucun jeu pour l'instant", "Ajoute le dossier de tes jeux rétro (nes, sfc, gba, chd…)."],
+      music: ["Aucune musique pour l'instant", "Ajoute le dossier de tes albums (mp3, flac, ogg…)."],
+      photo: ["Aucune photo pour l'instant", "Ajoute un dossier de photos : chaque sous-dossier devient un album."],
+      book: ["Aucun livre pour l'instant", "Ajoute un dossier de livres (epub, pdf, cbz…)."],
+      model: ["Aucun modèle 3D pour l'instant", "Ajoute un dossier de modèles STL ou OBJ."]
+    };
+    const videPC = () => { try { return !document.body.classList.contains("tphone") && !NAT() && !!(GBX.base && (GBX.local || GBX.kiosk)); } catch (_) { return false; } };
+    function videHtml(tab) {
+      const [t, x] = VIDE[tab] || VIDE.all, pc = videPC(), srv = (() => { try { return !GBX.base; } catch (_) { return true; } })();
+      const tel = document.body.classList.contains("tphone");
+      const btns = pc ? `<button class="btn hot" type="button" data-vide="lib">Choisir mes dossiers</button>`
+        : `<button class="btn hot" type="button" id="pick2">Scanner un dossier</button>` + (!tel && !NAT() && srv ? `<button class="btn" type="button" data-vide="remote">Relier le serveur de la maison</button>` : "");
+      const aide = pc ? `<p class="vnote">Dans Paramètres › Bibliothèque. Rien n'est envoyé sur internet.</p>` : "";
+      return `<section class="vide" id="rbbVide" data-vtab="${tab}"><h2>${esc(feT(t))}</h2><p>${esc(feT(x))}</p><div class="vbtns">${btns}</div>${aide}</section>`;
+    }
+    // y a-t-il déjà quelque chose dans cette rubrique ? (démonstration comprise)
+    function videOf(tab) {
+      try {
+        const it = state.items || [];
+        if (tab === "all") return !it.length && !(state.albums || []).length && !(state.photos || []).length && !(state.books || []).length;
+        if (tab === "video") return !it.some(i => i.kind !== "game");
+        if (tab === "game") return !it.some(i => i.kind === "game");
+        if (tab === "music") return !(state.albums || []).length && !(typeof music !== "undefined" && music.albumsScan && music.albumsScan.length);
+        if (C("demoMode", false)) return false;
+        if (tab === "photo") return !(state.photos || []).length;
+        if (tab === "book") return !(state.books || []).length;
+        if (tab === "model") return !(typeof vit !== "undefined" && vit.models && vit.models.length);
+      } catch (_) {}
+      return false;
+    }
+    render = ((f) => function () { const r = f.apply(this, arguments); try {
+      const m = $("main"), tab = state.tab; if (!m) return r;
+      const old = $("rbbVide"); if (old) old.remove();
+      if (!VIDE[tab] || !videOf(tab)) return r;
+      const html = videHtml(tab), sa = $("salon");
+      if (tab === "all" && sa && m.contains(sa)) { sa.insertAdjacentHTML("afterend", html); return r; }
+      const em = m.querySelector(":scope > section.empty"); if (em) { em.outerHTML = html; return r; }
+      // Photos, Livres, 3D : à la place du petit « Aucun … pour l'instant »
+      const note = m.querySelector(".mpage .mnote"); if (note) { note.outerHTML = html; return r; }
+      m.insertAdjacentHTML("afterbegin", html);
+    } catch (_) {} return r; })(render);
+    document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-vide]"); if (!b) return; e.preventDefault();
+      state.stab = b.dataset.vide === "remote" ? "remote" : "lib"; openSettings(); }, true);
+    { const st = document.createElement("style"); st.textContent = `
+      .vide{max-width:640px;margin:0 auto;padding:28px var(--gutter) 24px;box-sizing:border-box}
+      #main>.vide:first-child,.mpage .vide{padding-top:120px}
+      body.rl #main>.vide:first-child{padding-top:72px}
+      .mpage .vide{padding:20px 0;margin:0;max-width:640px}
+      .vide h2{font-family:var(--font-display);font-size:clamp(22px,3vw,30px);margin:0 0 8px;line-height:1.15}
+      .vide p{color:var(--muted);margin:0 0 16px;line-height:1.45}
+      .vide .vbtns{display:flex;gap:10px;flex-wrap:wrap}
+      .vide .vbtns .btn{min-height:44px;padding:0 18px}
+      .vide .vnote{font-size:13px;margin:12px 0 0}
+      .salon+.vide{text-align:center}.salon+.vide .vbtns{justify-content:center}
+      body.tphone .vide{padding:18px 16px 8px}
+      body.tphone .salon+.vide{margin:12px 12px 0;padding:14px 16px 16px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+      body.tphone .vide h2{font-size:20px}
+      body.tphone .salon+.vide p{margin-bottom:12px;font-size:14px}
+      body.salonfs .vide{display:none}`; document.head.appendChild(st); }
 
     // ---------- l'émulateur intégré (EmulatorJS : les cœurs RetroArch compilés pour le navigateur) ----------
     const EJS_BY_PLATFORM = { "NES": "nes", "Super Nintendo": "snes", "Game Boy Advance": "gba", "Game Boy": "gb", "Game Boy Color": "gb", "Mega Drive": "segaMD", "Master System": "segaMS", "Game Gear": "segaGG",
@@ -20665,7 +20795,7 @@ FETES2D["saison:halloween"] = (() => {
     const EN = {
       // barre du haut, onglets, rangées
       "Recherche": "Search", "Recherche et filtres": "Search and filters", "Surprends-moi": "Surprise me", "Soirée": "Movie night", "Mode soirée": "Movie night",
-      "Musique": "Music", "Musique d'ambiance": "Background music", "Changer de profil": "Switch profile", "Scanner un dossier": "Scan a folder", "Revenir à la démo": "Back to the demo",
+      "Musique": "Music", "Musique d'ambiance": "Background music", "Changer de profil": "Switch profile", "Scanner un dossier": "Scan a folder", "Choisir mes dossiers": "Choose my folders", "Relier le serveur de la maison": "Connect the home server", "Mise à jour disponible": "Update available", "Mise à jour en cours": "Update in progress", "Nouveau": "New", "Ta bibliothèque est vide": "Your library is empty", "Ajoute un dossier de films, de séries, de jeux, de musique, de photos ou de livres : Rembobine les range tout seul.": "Add a folder of films, series, games, music, photos or books: Rembobine sorts them for you.", "Aucun film ni série pour l'instant": "No films or series yet", "Ajoute le dossier où sont rangées tes vidéos (mkv, mp4, avi…).": "Add the folder where your videos are (mkv, mp4, avi…).", "Aucun jeu pour l'instant": "No games yet", "Ajoute le dossier de tes jeux rétro (nes, sfc, gba, chd…).": "Add the folder of your retro games (nes, sfc, gba, chd…).", "Aucune musique pour l'instant": "No music yet", "Ajoute le dossier de tes albums (mp3, flac, ogg…).": "Add the folder of your albums (mp3, flac, ogg…).", "Aucune photo pour l'instant": "No photos yet", "Ajoute un dossier de photos : chaque sous-dossier devient un album.": "Add a folder of photos: each subfolder becomes an album.", "Aucun livre pour l'instant": "No books yet", "Ajoute un dossier de livres (epub, pdf, cbz…).": "Add a folder of books (epub, pdf, cbz…).", "Aucun modèle 3D pour l'instant": "No 3D models yet", "Ajoute un dossier de modèles STL ou OBJ.": "Add a folder of STL or OBJ models.", "Dans Paramètres › Bibliothèque. Rien n'est envoyé sur internet.": "In Settings › Library. Nothing is sent to the internet.", "Revenir à la démo": "Back to the demo",
       "Télécommande": "Remote", "Paramètres": "Settings", "Accueil": "Home", "Vidéos": "Videos", "Jeux": "Games", "Photos": "Photos", "Livres": "Books", "Enfants": "Kids",
       "Démo": "Demo", "Vide": "Empty", "Ton dossier": "Your folder", "Catégories": "Categories", "films · séries · jeux · musique": "movies · series · games · music",
       "Ajoutés récemment": "Recently added", "File de la soirée": "Tonight's queue", "Films": "Movies", "Jamais lancés": "Never played", "Joués récemment": "Recently played",
@@ -21919,13 +22049,6 @@ ${keys}
       body.tphone #tzBar:not(:has(.tzdd,.tzchip)){display:none!important}
       @media (min-width:700px){body.tphone .logo{flex:1 1 auto}}
       body.tphone #main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
-      /* « Ta bibliothèque est vide » : une petite carte posée sous le salon, plus une bannière flottante */
-      body.salonfs #gbxEmpty{display:none!important}
-      body.tphone #gbxEmpty{position:static!important;transform:none!important;left:auto!important;bottom:auto!important;margin:12px auto 0!important;
-        width:min(440px,calc(100% - 32px))!important;max-width:none!important;justify-content:space-between!important;flex-wrap:nowrap!important;gap:10px!important;padding:8px 8px 8px 14px!important;border-radius:14px!important;
-        border:1px solid #2a2d35!important;background:#15171c!important;box-shadow:none!important;font-size:14px!important;color:#c9ccd3}
-      body.tphone #gbxEmpty .btn{min-height:40px;padding:0 14px;font-size:14px;white-space:nowrap;flex:none;background:none;color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 60%,transparent);box-shadow:none}
-      body.tphone #gbxEmpty>span{min-width:0}
       /* menu ☰ : les sections en petites tuiles */
       .tmsecs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:2px 0 4px}
       .tmsecs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:62px;padding:6px 2px;border-radius:12px;background:none;border:1px solid transparent;color:#c9ccd3;font-size:12px;line-height:1.15;text-align:center}
@@ -21943,6 +22066,12 @@ ${keys}
       .tmprof .pav{width:40px;height:40px;font-size:16px}
       .tmprof>span:nth-child(2){display:flex;flex-direction:column;flex:1;min-width:0}
       .tmprof b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tmprof small{font-size:12px;color:var(--muted)}
+      .tmmaj{display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:10px 12px;min-height:56px;border-radius:14px;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 16%,#15171c);color:var(--fg);text-align:left;font:inherit;cursor:pointer}
+      .tmmaj>span{display:flex;flex-direction:column;flex:1;min-width:0}.tmmaj b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tmmaj small{font-size:12px;color:var(--muted)}
+      .tmmaj .tmpast{position:relative;flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--accent-ink,#fff)}
+      .tmmaj .tmpast::after{content:"";position:absolute;top:-2px;right:-2px;width:11px;height:11px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--accent)}
+      body.tphone.majon #tmBtn{position:relative}
+      body.tphone.majon #tmBtn::after{content:"";position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px #0d0e12;pointer-events:none}
       .tmsec{font-size:11px;letter-spacing:.16em;color:var(--muted);padding:12px 10px 2px;text-transform:uppercase}
       .tmit{display:flex;align-items:center;gap:14px;min-height:46px;padding:0 10px;border-radius:12px;background:none;border:0;color:var(--fg);text-align:left;font-size:15px;width:100%}
       .tmit:hover,.tmit:focus-visible{background:#1f2128}
@@ -21987,6 +22116,12 @@ ${keys}
 
     // ---------- menu latéral ----------
     const shown = (id) => { const b = $(id); if (!b || b.hidden) return false; if (document.body.classList.contains("kiosk") && ["settingsBtn", "pick", "reset"].includes(id)) return false; return true; };
+    // « Mise à jour disponible » en tête du menu, tant que la pastille du bas l'annonce (même fenêtre : rbbMaj)
+    function tpMajHtml() {
+      const mj = $("majPill"); if (!mj || !window.rbbMaj) return "";
+      const run = !!mj.dataset.run, v = mj.dataset.v || "";
+      return `<button class="tmmaj" type="button" data-tm="maj"><i class="tmpast">${ICO('<path d="M12 4v10.5"/><path d="M7.5 10 12 14.5 16.5 10"/><path d="M5 19.5h14"/>', 18)}</i><span><b>${run ? "Mise à jour en cours" : "Mise à jour disponible"}</b>${v ? `<small>Version ${esc(v)}</small>` : ""}</span></button>`;
+    }
     function tpMenuOpen() {
       const p = profile() || { name: "?" }, mus = typeof music !== "undefined" && music.on;
       const it = (id, label, ico, cls = "", extra = "") => shown(id) ? `<button class="tmit ${cls}" type="button" data-tm="${id}">${ICO(ico)}<span>${esc(label)}</span>${extra}</button>` : "";
@@ -22002,6 +22137,7 @@ ${keys}
         + ($("tzSize") ? `<button class="tmit" type="button" data-tm="tzSize">${ICO('<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="9" rx="1"/><rect x="3" y="15" width="18" height="6" rx="1"/>')}<span>Taille des affiches</span></button>` : "");
       const brw = it("searchBtn", "Rechercher", '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>') + it("randomBtn", "Surprends-moi", '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="15" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="9" cy="15" r="1"/>');
       const html = `<div class="tmhead"><b class="tmlogo">${NEON_R}<span class="nr-sr">Rembobine</span></b><button class="tmx" type="button" data-tm="x" aria-label="Fermer le menu">${ICO('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
+        ${tpMajHtml()}
         ${shown("profileBtn") ? `<button class="tmprof" type="button" data-tm="prof"><span class="pav" style="--ph:${profHue(p)}">${esc((p.name || "?")[0].toUpperCase())}</span><span><b>${esc(p.name)}</b><small>Changer de profil</small></span>${ICO('<path d="M9 6l6 6-6 6"/>', 18)}</button>` : ""}
         ${secs ? `<div class="tmsec">Sections</div><div class="tmsecs">${secs}</div>` : ""}
         ${brw ? `<div class="tmsec">Parcourir</div>${brw}` : ""}
@@ -22022,6 +22158,7 @@ ${keys}
       el.addEventListener("click", (e) => { const b = e.target.closest("[data-tm]"); if (!b) return; const a = b.dataset.tm;
         tpMenuClose(a !== "x");
         if (a === "prof") setTimeout(tpProfOpen, 30);
+        else if (a === "maj") setTimeout(() => { try { window.rbbMaj(); } catch (_) {} }, 30);
         else if (a.startsWith("tab:")) tpGoTab(a.slice(4));
         else if (a.startsWith("main:")) { const o = $("main") && $("main").querySelector("#" + CSS.escape(a.slice(5))); if (o) setTimeout(() => o.click(), 30); }
         else if (a !== "x") { const o = $(a); if (o) setTimeout(() => o.click(), 30); } });
@@ -22040,7 +22177,9 @@ ${keys}
     // 480 unités de large : l'enseigne « REMBOBINE » et la télé restent entières (le salon est alors moins haut, ≈ 620 px sur 915,
     // et le contenu commence juste dessous). Décision du propriétaire : une bande 2D en haut, pas un écran rempli.
     if (!$("tpSafe")) { const d = document.createElement("div"); d.id = "tpSafe"; document.body.appendChild(d); }
-    const TP_VW_MIN = 480, TP_TOP = true;   // le salon démarre tout en haut, sous l'en-tête transparent
+    // (décision du propriétaire : le salon reprend toute la hauteur de l'écran ; 340 unités de large au moins, juste de quoi
+    // garder l'enseigne « REMBOBINE » entière, cadrée au départ)
+    const TP_VW_MIN = 340, TP_TOP = true;   // le salon démarre tout en haut, sous l'en-tête transparent
     // le fond de l'en-tête apparaît progressivement quand on fait défiler (le contenu passe dessous)
     const tpBg = () => { if (!TP.on) return; const y = (document.scrollingElement || document.documentElement).scrollTop || scrollY || 0, h = tb ? tb.offsetHeight : 70;
       document.documentElement.style.setProperty("--tpbg", Math.max(0, Math.min(1, (y - 10) / (h * 1.5))).toFixed(2)); };
@@ -22048,18 +22187,17 @@ ${keys}
     function tpSalonBox() {
       const tph = tb ? tb.offsetHeight : 70, RW = typeof ROOM_W !== "undefined" ? ROOM_W : 2600;
       let sb = 0; try { sb = parseFloat(getComputedStyle($("tpSafe")).paddingBottom) || 0; } catch (_) {}
-      const W = document.documentElement.clientWidth || innerWidth, H = Math.max(200, innerHeight - sb - (TP_TOP ? 0 : tph));
+      // (une mise à jour attend : on garde en bas la place de sa pastille, pour qu'elle ne couvre pas le salon)
+      const pill = document.body.classList.contains("majon") ? 76 : 0;
+      const W = document.documentElement.clientWidth || innerWidth, H = Math.max(200, innerHeight - sb - pill - (TP_TOP ? 0 : tph));
       const vw = Math.round(Math.max(TP_VW_MIN, Math.min(RW, 720 * W / H)));
       return { vw, h: Math.round(Math.min(H, W * 720 / vw)) };
     }
     // cadrage de départ : l'enseigne et la télé (x 1072 à 1408 de la pièce) entières, puis la cheminée si la place le permet
-    window.rbbSalonCamX = (vw) => (vw <= 900 && TP.on && !document.body.classList.contains("salonfs")) ? Math.min(1030, 1540 - vw / 2) : null;
+    window.rbbSalonCamX = (vw) => (vw <= 900 && TP.on && !document.body.classList.contains("salonfs")) ? (vw < 480 ? 1240 - vw / 2 : Math.min(1030, 1540 - vw / 2)) : null;
     window.rbbSalonVW = () => { if (!TP.on || document.body.classList.contains("salonfs")) return 0; const b = tpSalonBox(); document.documentElement.style.setProperty("--tpsh", b.h + "px"); return b.vw; };
     const tpSalonFit = () => { try { if (TP.on && $("sstage") && typeof salonResize === "function") salonResize(); } catch (_) {} };
     try { if (tb && "ResizeObserver" in window) new ResizeObserver(tpSalonFit).observe(tb); } catch (_) {}
-    // « Ta bibliothèque est vide » : une petite carte posée juste sous le salon
-    render = ((f) => function () { const r = f.apply(this, arguments); try { const e = $("gbxEmpty"), sa = $("salon"); if (TP.on && e && sa && sa.nextElementSibling !== e) sa.after(e); } catch (_) {} return r; })(render);
-    try { const e = $("gbxEmpty"), sa = $("salon"); if (TP.on && e && sa) sa.after(e); } catch (_) {}
 
     // ---------- « Qui regarde ? » sous la pastille ----------
     function tpProfOpen() {

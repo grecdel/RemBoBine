@@ -145,8 +145,9 @@
     greet: () => "13 décembre, Sainte-Lucie : la nuit la plus longue de l'ancien calendrier. Une couronne de bougies brille sur la table, à côté des brioches au safran.",
     window: () => G(strawStar(962, 222, 20)),
     front: () => {
-      let o = plate(1602, 614, 26) + lussekatt(1592, 608, .9, -8) + lussekatt(1612, 609, .9, 10) + lussekatt(1602, 600, .85, 0);
-      o += `<g transform="translate(1676 613)"><ellipse rx="40" ry="8" fill="#000" opacity=".22"/></g>` + crown(1680, 604, 1.3);
+      // (l'assiette et la couronne bien posées sur le plateau, sans dépasser du bord du fond ni du côté du sapin)
+      let o = `<ellipse cx="1574" cy="627" rx="29" ry="6.5" fill="#000" opacity=".25"/>` + plate(1574, 624, 26) + lussekatt(1564, 618, .9, -8) + lussekatt(1584, 619, .9, 10) + lussekatt(1574, 610, .85, 0);
+      o += `<g transform="translate(1652 628)"><ellipse rx="36" ry="7" fill="#000" opacity=".28"/></g>` + crown(1652, 621, 1.1);
       return onTable(o);
     },
     mantel: () => G([1458, 1478, 1500].map((x, k) => gingerHeart(x, 309, .42)).join("") + strawStar(1640, 286, 9)),
