@@ -5,7 +5,7 @@
   const year = (c) => c.m === 12 ? c.y + 1 : c.y;
   const GOLD = "#e8c15a", SILVER = "#d9dbe6", NIGHT = "#23233a";
   const CONF = ["#e8c15a", "#d9dbe6", "#ff6fa8", "#5ac8fa", "#7be07b", "#ffd36a", "#c77dff"];
-  const catAt = () => { try { const L = lifeDay(); return L.cat === "sofa" ? [1140, 566] : L.cat === "rug" ? [1790, 704] : null; } catch (_) { return null; } };
+  const catAt = () => { try { const L = lifeDay(); return L.cat === "sofa" ? [1140, 593] : L.cat === "rug" ? [1790, 707] : null; } catch (_) { return null; } };
   const names = (c) => (c.profiles || []).slice(0, 4);
   const list = (n) => n.length <= 1 ? (n[0] || "") : n.slice(0, -1).join(", ") + " et " + n[n.length - 1];
 
@@ -32,7 +32,8 @@
     return o; };
   // serpentin qui ondule (de a vers b)
   const streamer = (x0, y0, x1, y1, c, waves = 4, amp = 6) => { let d = `M${x0} ${y0}`; for (let k = 1; k <= waves * 2; k++) { const t = k / (waves * 2), x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, px = (k % 2 ? 1 : -1) * amp; d += ` Q${(x0 + (x1 - x0) * (t - .5 / (waves * 2)) + px).toFixed(1)} ${(y0 + (y1 - y0) * (t - .5 / (waves * 2)) - px * .4).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`; } return `<path d="${d}" stroke="${c}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`; };
-  const sleepingCat = (x, y) => `<g transform="translate(${x} ${y})"><ellipse rx="30" ry="13" fill="#29272b"/><circle cx="24" cy="-4" r="10" fill="#29272b"/><path d="M18 -12 l3 -8 l4 7 Z M27 -12 l4 -7 l2 8 Z" fill="#29272b"/><path d="M-28 4 q-14 2 -10 -10" stroke="#29272b" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M20 -4 q2 1.5 4 0 M27 -4 q2 1.5 4 0" stroke="#6a6670" stroke-width="1" fill="none"/></g>`;
+  // le chat du salon, endormi (pantin articulé de la page)
+  const sleepingCat = (x, y) => chatHote(x, y, x - 140, x + 140, true);
 
   /* ---- le compte à rebours sur la télé (la dalle est un élément HTML : on l'habille quand elle est éteinte) ---- */
   const tvTick = () => {
@@ -144,7 +145,7 @@
         o += `<g transform="translate(1912 700)"><path d="M-4 0 L4 0 L3 -9 L-3 -9 Z" fill="#d9b483"/><ellipse cy="-9" rx="4.5" ry="2" fill="#c49a62"/></g>${horn(620, 708, -12, GOLD, true)}`;
         // le chat dort, un chapeau pointu sur la tête
         // (à Noël, le chat du logiciel porte déjà son bonnet : on lui drape plutôt des serpentins sur le dos)
-        const at = cat || [1790, 704];
+        const at = cat || [1790, 707];
         if (!cat) o += sleepingCat(at[0], at[1]);
         if (!cat || c.season !== "Noël") o += hat(at[0] + 26, at[1] - 11, .62, 22, GOLD, NIGHT);
         else o += `${streamer(at[0] - 26, at[1] - 4, at[0] + 10, at[1] - 12, "#ff6fa8", 3, 3)}${streamer(at[0] - 18, at[1] + 4, at[0] + 4, at[1] - 10, GOLD, 2, 3)}${confetti(8, at[0] - 22, at[0] + 14, at[1] - 10, at[1] + 2, 41)}`;

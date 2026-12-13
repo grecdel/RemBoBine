@@ -3,7 +3,7 @@
   const R = (k) => { const x = Math.sin(k * 61.37 + 4.123) * 43758.5453; return x - Math.floor(x); };
   const stage = (c) => c.day <= 5 ? "entiere" : c.day === 6 ? "partage" : c.day <= 10 ? "entamee" : "fin";
   const GOLD = "#f2c64e", GOLD2 = "#c99a2a";
-  const catAt = () => { try { const L = lifeDay(); return L.cat === "sofa" ? [1140, 566] : L.cat === "rug" ? [1790, 704] : null; } catch (_) { return null; } };
+  const catAt = () => { try { const L = lifeDay(); return L.cat === "sofa" ? [1140, 593] : L.cat === "rug" ? [1790, 707] : null; } catch (_) { return null; } };
   const king = (c) => { const n = (c.profiles || []).filter(Boolean); return n.length ? String(n[(c.y + 7) % n.length]) : ""; };
 
   // couronne en carton doré (x, y = milieu de la base)
@@ -37,7 +37,8 @@
   const cider = (x, y, lvl) => `<g transform="translate(${x} ${y})"><path d="M-7 0 L-7 -34 Q-7 -42 -3 -45 L-3 -56 L3 -56 L3 -45 Q7 -42 7 -34 L7 0 Z" fill="${lvl > 0 ? "#6a8a2a" : "#4a6420"}" opacity=".9"/>${lvl > 0 ? `<path d="M-6 -1 L-6 ${-1 - 30 * lvl} L6 ${-1 - 30 * lvl} L6 -1 Z" fill="#e0a93a" opacity=".55"/>` : ""}<rect x="-7" y="-26" width="14" height="13" fill="#f3ead2"/><text y="-17" text-anchor="middle" font-size="4.6" font-weight="800" fill="#7a3a1a">CIDRE</text><rect x="-3.4" y="-58" width="6.8" height="5" fill="#c43a2a"/></g>`;
   const bowl = (x, y, lvl) => `<g transform="translate(${x} ${y})"><path d="M-8 -12 Q-8 0 0 0 Q8 0 8 -12 Z" fill="#e8dcc4"/><ellipse cy="-12" rx="8" ry="2.4" fill="${lvl ? "#e0a93a" : "#cfc2a6"}"/><path d="M-8 -9 Q0 -6 8 -9" stroke="#3a6ac8" stroke-width="1.2" fill="none"/></g>`;
   const feve = (x, y) => `<g transform="translate(${x} ${y})"><ellipse rx="9" ry="2.6" fill="#f4f1ea" stroke="#d8d0c0" stroke-width=".6"/><g transform="translate(0 -3.5)"><circle r="3.4" fill="#fbfaf6" stroke="#c9b48a" stroke-width=".5"/>${[0, 1, 2, 3, 4, 5, 6, 7].map(k => `<path d="M${(Math.cos(k * .785) * 3.6).toFixed(1)} ${(Math.sin(k * .785) * 3.6).toFixed(1)} L${(Math.cos(k * .785) * 5.4).toFixed(1)} ${(Math.sin(k * .785) * 5.4).toFixed(1)}" stroke="${GOLD}" stroke-width="1.3"/>`).join("")}<circle cx="-1" cy="-.6" r=".55" fill="#3a6ac8"/><circle cx="1.2" cy="-.6" r=".55" fill="#3a6ac8"/><path d="M-1.3 1 q1.3 1 2.6 0" stroke="#c43a2a" stroke-width=".5" fill="none"/></g></g>`;
-  const sleepingCat = (x, y) => `<g transform="translate(${x} ${y})"><ellipse rx="30" ry="13" fill="#29272b"/><circle cx="24" cy="-4" r="10" fill="#29272b"/><path d="M18 -12 l3 -8 l4 7 Z M27 -12 l4 -7 l2 8 Z" fill="#29272b"/><path d="M-28 4 q-14 2 -10 -10" stroke="#29272b" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M20 -4 q2 1.5 4 0 M27 -4 q2 1.5 4 0" stroke="#6a6670" stroke-width="1" fill="none"/></g>`;
+  // le chat du salon, endormi (pantin articulé de la page)
+  const sleepingCat = (x, y) => chatHote(x, y, x - 140, x + 140, true);
   // les trois Rois mages, qui avancent vers la crèche jusqu'au 6 janvier
   const mage = (x, y, robe, skin, gift) => `<g transform="translate(${x} ${y})"><path d="M-4.5 0 L-3 -15 L3 -15 L4.5 0 Z" fill="${robe}"/><path d="M-3 -15 L-4 -9 M3 -15 L4 -9" stroke="rgba(0,0,0,.25)" stroke-width="1"/><circle cy="-18" r="3" fill="${skin}"/><path d="M-3 -20.5 L-3 -24 L-1.5 -22 L0 -24.5 L1.5 -22 L3 -24 L3 -20.5 Z" fill="${GOLD}"/><rect x="2.5" y="-11" width="4" height="3.4" rx=".6" fill="${gift}"/></g>`;
 
@@ -104,7 +105,7 @@
       if (st === "partage") o += `<g transform="translate(1612 646) rotate(-4)"><rect x="-28" y="-5" width="56" height="10" rx="1.5" fill="#fbf8f0" stroke="#d8d0c0" stroke-width=".5"/><text y="2.4" text-anchor="middle" font-size="6.2" fill="#8a3a2a" font-style="italic">Qui aura la fève ?</text></g>`;
       if (st === "entamee" || st === "fin") {
         o += feve(1612, 636) + `<g transform="translate(1610 650) rotate(-3)"><rect x="-26" y="-5" width="52" height="10" rx="1.5" fill="#fbf8f0" stroke="#d8d0c0" stroke-width=".5"/><text y="2.4" text-anchor="middle" font-size="6.2" fill="#8a3a2a" font-style="italic">${k ? "Fève : " + c.esc(k.slice(0, 10)) + " ♛" : "La fève ! ♛"}</text></g>`;
-        const at = cat || [1790, 704];
+        const at = cat || [1790, 707];
         if (!cat) o += sleepingCat(at[0], at[1]);
         o += crown(at[0] + 25, at[1] - 12, .62, 14, st === "fin");
       }

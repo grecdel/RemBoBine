@@ -16,6 +16,8 @@ fs.writeFileSync(path.join(WEB, "pdfjs", "cmaps", "UniJIS-UTF16-H.bcmap"), Buffe
 fs.writeFileSync(path.join(T, "secret.txt"), "MOT-DE-PASSE-SECRET");
 // (les sons de démarrage par époque sont servis de la même façon : web/demarrage/<époque>.ogg)
 fs.mkdirSync(path.join(WEB, "demarrage")); fs.writeFileSync(path.join(WEB, "demarrage", "chaumiere.ogg"), Buffer.from("OggS-essai"));
+// (et les images d'aperçu : web/apercus3d/…webp)
+fs.mkdirSync(path.join(WEB, "apercus3d", "c"), { recursive: true }); fs.writeFileSync(path.join(WEB, "apercus3d", "c", "essai.webp"), Buffer.from("RIFF-essai"));
 
 const PORT = 22000 + Math.floor(Math.random() * 900);
 let ok = 0, ko = 0;
@@ -52,6 +54,10 @@ function get(p, headers = { Origin: "https://ailleurs.example" }) {
     check(dem.status === 200 && String(dem.buf) === "OggS-essai" && /audio\/ogg/.test(dem.headers["content-type"] || ""), "son de démarrage d'une époque servi sans appairage, en audio/ogg");
     check((await get("/demarrage/absent.ogg")).status === 404, "son de démarrage absent : 404");
     for (const bad of ["/demarrage/%2e%2e/%2e%2e/secret.txt", "/demarrage/..%2fsecret.ogg", "/demarrage/index.html"]) { const r = await get(bad); check(r.status !== 200 && !String(r.buf).includes("MOT-DE-PASSE-SECRET"), `rien d'autre que les sons sous /demarrage/ (${bad} → ${r.status})`); }
+    const ap = await get("/apercus3d/c/essai.webp");
+    check(ap.status === 200 && String(ap.buf) === "RIFF-essai" && /image\/webp/.test(ap.headers["content-type"] || ""), "image d'aperçu servie sans appairage, en image/webp");
+    check((await get("/apercus3d/c/absent.webp")).status === 404, "image d'aperçu absente : 404");
+    for (const bad of ["/apercus3d/%2e%2e/secret.webp", "/apercus3d/..%2fsecret.webp", "/apercus3d/a/b/c.webp", "/apercus3d/index.html"]) { const r = await get(bad); check(r.status !== 200 && !String(r.buf).includes("MOT-DE-PASSE-SECRET"), `rien d'autre que les images sous /apercus3d/ (${bad} → ${r.status})`); }
     check((await get("/api/library")).status === 401, "le reste demande toujours l'appairage");
   } finally {
     await S.stop?.(); fs.rmSync(T, { recursive: true, force: true });

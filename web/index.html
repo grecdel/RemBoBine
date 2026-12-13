@@ -10974,6 +10974,585 @@ ${notes.slice(0, 6).map(n => { const pc = Number(n.pct);
         <path d="M0 ${f(L - 8)} C30 ${f(L - 2)} 70 ${f(L - 4)} 104 ${f(L - 6)} L110 ${f(L + 12)} L-6 ${f(L + 12)} Z" fill="#000" opacity=".14"/></g>
       <path d="M0 14 C6 2 36 -4 60 -3 C80 -2 92 4 98 16" stroke="#fff" stroke-width="2" fill="none" opacity=".22"/>${fr}</g>`;
   }
+  /* ================= Pantins du salon : le chat articulé =================
+     Le chat du salon est un pantin vectoriel fait de formes simples (corps, tête, oreilles, quatre pattes en deux segments,
+     queue en cinq segments), animé en continu (60 images/s) : chaque réglage de la pose suit sa cible avec un ressort amorti,
+     les pieds restent posés au sol pendant la marche, la queue suit avec retard.
+     Jointures : chaque segment passe sous le précédent et se termine par une rotule ronde centrée exactement sur l'articulation
+     (rayon du parent ≥ rayon de l'enfant) ; ordre d'affichage fixe ; aucun trait en pointillé qui glisse le long d'un membre.
+     « Réduire les animations » : coupées = pose de repos immobile ; ralenties = temps × 0,4.
+     Usage : RbbPantins.creer(hote, "chat", { x, y, surfaces, maison, sage, pal, chapeau, auto }) ;
+             b.file([{ va: x }, { va: x, vite: true }, { saut: [x, y] }, { etat: "assis", d: 2 }, { clic: 1 }]).
+     D'autres espèces peuvent s'ajouter avec RbbPantins.espece(nom, E) et les outils RbbPantins.o. */
+  (() => {
+    "use strict";
+    const NS = "http://www.w3.org/2000/svg", RAD = Math.PI / 180;
+    const f1 = (n) => Math.round(n * 10) / 10;
+    const pt = (p) => f1(p[0]) + " " + f1(p[1]);
+    const add = (a, b) => [a[0] + b[0], a[1] + b[1]], sub = (a, b) => [a[0] - b[0], a[1] - b[1]], mul = (a, k) => [a[0] * k, a[1] * k];
+    const lerp = (a, b, t) => a + (b - a) * t, lp = (A, B, t) => [lerp(A[0], B[0], t), lerp(A[1], B[1], t)];
+    const rot = (v, deg) => { const a = deg * RAD, c = Math.cos(a), s = Math.sin(a); return [v[0] * c - v[1] * s, v[0] * s + v[1] * c]; };
+    const cl = (x, a, b) => Math.max(a, Math.min(b, x));
+    const lisse = (t) => { t = cl(t, 0, 1); return t * t * (3 - 2 * t); };
+    const frac = (x) => x - Math.floor(x);
+    const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]) / RAD;
+
+    // ---------- formes ----------
+    // demi-cercle (ou un peu plus, un peu moins) de P1 à P2 autour de C, passant par le sommet C + u·r : coupé en deux arcs de
+    // moins de 180°, pour que l'arrondi des coordonnées ne fasse jamais « sauter » la profondeur de l'arc d'une image à l'autre
+    const arc2 = (C, r, u, P2, sw) => { const R = f1(r), S = add(C, mul(u, r)); return `A${R} ${R} 0 0 ${sw} ${pt(S)}A${R} ${R} 0 0 ${sw} ${pt(P2)}`; };
+    // segment arrondi de A (rayon ra) à B (rayon rb) : les deux bouts sont des arcs de cercle centrés exactement sur A et B
+    function capsule(A, B, ra, rb) {
+      const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy), d = Math.max(L, Math.abs(ra - rb) + 0.05, 0.05);
+      const u = L > 0.01 ? [dx / L, dy / L] : [1, 0];
+      // tangentes extérieures exactes aux deux cercles (pas de cassure à la rotule quand les rayons diffèrent)
+      const s = cl((ra - rb) / d, -0.95, 0.95), c = Math.sqrt(1 - s * s);
+      const n1 = [u[0] * s - u[1] * c, u[1] * s + u[0] * c], n2 = [u[0] * s + u[1] * c, u[1] * s - u[0] * c];
+      const a1 = add(A, mul(n1, ra)), b1 = add(B, mul(n1, rb)), b2 = add(B, mul(n2, rb)), a2 = add(A, mul(n2, ra));
+      return `M${pt(a1)}L${pt(b1)}${arc2(B, rb, u, b2, 0)}L${pt(a2)}${arc2(A, ra, mul(u, -1), a1, 0)}Z`;
+    }
+    // un membre : liste de points et de rayons ; dessiné du bout vers l'attache (chaque segment passe sous le précédent)
+    function membre(cal, pts, ray, at) {
+      for (let i = pts.length - 2; i >= 0; i--) cal.s("path", Object.assign({ d: capsule(pts[i], pts[i + 1], ray[i][0], ray[i][1]) }, at));
+    }
+    function courbe(p, debut) {
+      let s = (debut === false ? "L" : "M") + pt(p[0]);
+      for (let i = 0; i < p.length - 1; i++) {
+        const p0 = p[i - 1] || p[i], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2] || p2;
+        s += `C${pt([p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6])} ${pt([p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6])} ${pt(p2)}`;
+      }
+      return s;
+    }
+    // ruban qui s'affine (queue) : points + largeurs ; normales et points d'appui donnés en retour (rayures fixes)
+    function ruban(p, w) {
+      const L = [], R = [], N = [];
+      for (let i = 0; i < p.length; i++) {
+        const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], d = dist(a, b) || 0.001, n = [-(b[1] - a[1]) / d, (b[0] - a[0]) / d];
+        N.push(n); L.push(add(p[i], mul(n, w[i] / 2))); R.push(sub(p[i], mul(n, w[i] / 2)));
+      }
+      const n = p.length - 1, r = w[n] / 2, r0 = w[0] / 2, ue = [N[n][1], -N[n][0]], u0 = [-N[0][1], N[0][0]];
+      const d = courbe(L) + arc2(p[n], r, ue, R[n], 0) + courbe(R.slice().reverse(), false).replace(/^L[^C]*/, "") + arc2(p[0], r0, u0, L[0], 0) + "Z";
+      return { d, N };
+    }
+    // deux segments : articulation du côté « sens » ; la longueur totale reste un peu pliée (pas de genou qui claque à l'extension)
+    function ik(J, F, a, b, sens) {
+      let dx = F[0] - J[0], dy = F[1] - J[1], d = Math.hypot(dx, dy);
+      const m = (a + b) * 0.985;
+      if (d > m) { F = [J[0] + dx / d * m, J[1] + dy / d * m]; d = m; }
+      d = Math.max(d, Math.abs(a - b) + 0.01);
+      const an = Math.atan2(F[1] - J[1], F[0] - J[0]), c = cl((a * a + d * d - b * b) / (2 * a * d), -1, 1), k = an + sens * Math.acos(c);
+      return [[J[0] + Math.cos(k) * a, J[1] + Math.sin(k) * a], F];
+    }
+    const triangle = (a, b, c) => `M${pt(a)}L${pt(b)}L${pt(c)}Z`;
+    const ellipse = (c, rx, ry, rotd) => ({ cx: f1(c[0]), cy: f1(c[1]), rx: f1(Math.max(0.1, rx)), ry: f1(Math.max(0.1, ry)), transform: rotd ? `rotate(${f1(rotd)} ${pt(c)})` : "" });
+    // trait en travers d'un membre (rayure qui reste à sa place)
+    const travers = (C, n, demi) => `M${pt(add(C, mul(n, demi)))}L${pt(sub(C, mul(n, demi)))}`;
+
+    // ---------- ressorts (interpolation continue, amortie) ----------
+    const ressort = (v, w, z) => ({ v, c: v, vel: 0, w, z });
+    function pas(r, dt) { const a = r.w * r.w * (r.c - r.v) - 2 * r.z * r.w * r.vel; r.vel += a * dt; r.v += r.vel * dt; }
+
+    // ---------- calque : garde les éléments d'une image à l'autre et ne change que ce qui bouge (ordre fixe) ----------
+    class Calque {
+      constructor(g) { this.g = g; this.el = []; this.i = 0; }
+      debut() { this.i = 0; }
+      s(tag, at) {
+        let e = this.el[this.i];
+        if (!e || e.tagName !== tag) { const n = document.createElementNS(NS, tag); if (e) this.g.replaceChild(n, e); else this.g.appendChild(n); this.el[this.i] = e = n; e._a = {}; }
+        if (at.display === undefined && e._a.display === "none") { e.removeAttribute("display"); e._a.display = undefined; }
+        for (const k in at) { if (k === "_t") continue; const v = at[k]; if (e._a[k] !== v) { e.setAttribute(k, v); e._a[k] = v; } }
+        if (at._t !== undefined && e.textContent !== at._t) e.textContent = at._t;
+        this.i++; return e;
+      }
+      si(ok, tag, at) { return this.s(tag, ok ? at : { display: "none" }); }
+      fin() { for (let j = this.i; j < this.el.length; j++) { const e = this.el[j]; if (e._a.display !== "none") { e.setAttribute("display", "none"); e._a.display = "none"; } } }
+    }
+
+    let UID = 0;
+    const animMode = () => { try { return window.rbbAnimations.mode(); } catch (_) { return "normales"; } };
+    const facteur = () => ({ normales: 1, ralenties: 0.4, coupees: 0 })[animMode()] ?? 1;
+    const ESPECES = {};
+
+    // =====================================================================================
+    class Bete {
+      constructor(hote, esp, o) {
+        this.E = esp; this.o = o; this.X = o.x; this.Y = o.y; this.dir = o.dir || 1; this.surfaces = o.surfaces || [];
+        this.pal = Object.assign({}, esp.pal, o.pal || {});
+        this.q = []; this.act = null; this.auto = !!o.auto; this.t = Math.random() * 10; this.te = 0; this.etat = o.etat || "debout";
+        this.s = 0; this.phi = 0; this.tr = 0; this.tourne = 0; this.pitch = 0; this.saut = null; this.ju = 0; this.pause = o.pause || 0;
+        this.p = {}; for (const k in esp.def) { const w = esp.w[k] || [10, 0.85]; this.p[k] = ressort(esp.def[k], w[0], w[1]); }
+        this.legs = esp.legs.map(() => ({ tr: 0, st: true, lift: 0, x: 0, y: 0, q: 0 }));
+        this.jx = esp.legs.map(() => 0);
+        this.queue = []; if (esp.tailN) for (let i = 0; i < esp.tailN; i++) this.queue.push(ressort(esp.def.tailA, 16 - 2.4 * i, 0.55));
+        this.clin = 2 + Math.random() * 3; this.oreille = 3 + Math.random() * 4; this.uid = ++UID;
+        this.racine = document.createElementNS(NS, "g"); this.racine.setAttribute("class", "pantin pantin-" + esp.nom);
+        this.ombre = new Calque(document.createElementNS(NS, "g")); this.racine.appendChild(this.ombre.g);
+        this.corps = document.createElementNS(NS, "g"); this.racine.appendChild(this.corps);
+        const defs = document.createElementNS(NS, "defs"); this.corps.appendChild(defs);
+        this.clipId = "pclip" + this.uid + "_" + Math.floor(Math.random() * 1e6); const cp = document.createElementNS(NS, "clipPath"); cp.setAttribute("id", this.clipId);
+        this.clipPath = document.createElementNS(NS, "path"); cp.appendChild(this.clipPath); defs.appendChild(cp);
+        this.A = new Calque(document.createElementNS(NS, "g")); this.corps.appendChild(this.A.g);
+        this.tete = document.createElementNS(NS, "g"); this.corps.appendChild(this.tete); this.H = new Calque(this.tete);
+        this.B = new Calque(document.createElementNS(NS, "g")); this.corps.appendChild(this.B.g);
+        this.hote = hote;
+        this.racine.addEventListener("click", () => { if (!this.racine.parentNode || !this.racine.parentNode.closest("[data-hs]")) this.clic(); });   // dans une zone cliquable du salon, c'est elle qui appelle clic()
+        this.mettre(this.etat); this.fige();
+        if (this.place()) this.dessiner();
+      }
+      // hote : un élément <g>, ou une fonction qui le donne (l'élément peut être remplacé quand le salon se redessine)
+      place() {
+        let h = null; try { h = typeof this.hote === "function" ? this.hote() : this.hote; } catch (_) {}
+        if (!h || !h.isConnected) return false;
+        if (this.racine.parentNode !== h) {
+          h.textContent = ""; h.appendChild(this.racine);
+          if (this.o.surHote) this.o.surHote(h, this);
+          if (h.dataset && h.dataset.x !== undefined && this.o.maison) {   // le salon a changé de place pour lui
+            const x = Number(h.dataset.x), y = Number(h.dataset.y);
+            if (Math.abs(x - this.o.maison[0]) > 1 || Math.abs(y - this.o.maison[1]) > 1) { this.o.maison = [x, y]; this.X = x; this.Y = y; this.q = []; this.act = null; this.saut = null; }
+          }
+        }
+        return true;
+      }
+      file(l) { if (facteur() !== 0) this.q.push(...l); return this; }
+      clic() {
+        const E = this.E, dort = this.etat === "dodo" || this.etat === "ronron";
+        const nom = dort && E.clicDort ? E.clicDort : E.clicEtat;
+        if (facteur() === 0) { this.mettre(nom); this.fige(); this.dessiner(); clearTimeout(this._cf); this._cf = setTimeout(() => { this.mettre(this.etatRepos()); this.fige(); this.dessiner(); }, 2500); return; }
+        this.q = [{ clic: 1, nom }, ...(this.act && this.act.etat ? [this.act] : [])]; this.act = null;
+      }
+      etatRepos() { return this.E.repos(this); }
+      mettre(nom) { if (this.etat !== nom) { this.etat = nom; this.te = 0; if (nom !== "dodo") this.o.dejaEndormi = false; } }
+      cibles() {
+        const E = this.E, T = Object.assign({}, E.def);
+        let nom = E.pose ? E.pose(this, this.etat) : this.etat;
+        if (this.s > 2 || (this.act && this.act.va !== undefined) || this.tapis) nom = this.s > E.vCourse ? "course" : "marche";
+        Object.assign(T, E.poses[nom] || {});
+        T.gw = this.s > 1.5 ? 1 : 0; T.air = this.saut && this.saut.ph === "vol" ? 1 : 0;
+        if (this.saut && this.saut.ph === "prep") T.crouch = 1;
+        return T;
+      }
+      // un pas de vie
+      tick(dt) {
+        this.t += dt; this.te += dt; this.cerveau(dt);
+        const T = this.cibles(); this.E.mod(this, T, dt);
+        this.clin -= dt; if (this.clin < 0) { this.clin = 2.2 + Math.random() * 4.5; this.cligne = 0.14; }
+        if (this.cligne > 0) { this.cligne -= dt; T.eye = 0; }
+        this.oreille -= dt; if (this.oreille < 0) { this.oreille = 2.5 + Math.random() * 6; this.p.ear.vel += (Math.random() < 0.5 ? -1 : 1) * (180 + Math.random() * 160); }
+        const n = Math.max(1, Math.ceil(dt / 0.009));
+        for (const k in this.p) { const r = this.p[k]; if (T[k] !== undefined) r.c = T[k]; for (let i = 0; i < n; i++) pas(r, dt / n); }
+        this.allure(dt);
+        if (this.saut && this.saut.ph === "vol") this.p.air.v = Math.max(this.p.air.v, 0);
+      }
+      fige() { const T = this.cibles(); this.E.mod(this, T, 0); for (const k in this.p) { const r = this.p[k]; if (T[k] !== undefined) { r.c = r.v = T[k]; r.vel = 0; } } }
+      surfaceSous() {
+        let best = null;
+        for (const s of this.surfaces) if (this.X >= s.x0 - 4 && this.X <= s.x1 + 4 && s.y >= this.Y - 2 && (!best || s.y < best.y)) best = s;
+        return best || { y: this.Y, nom: "?", x0: this.X - 40, x1: this.X + 40 };
+      }
+      // ---- les actions : marcher/courir vers x, sauter, prendre un état, réagir au clic ----
+      cerveau(dt) {
+        if (!this.act) {
+          this.act = this.q.shift() || null;
+          if (this.act) this.act._t = 0;
+          else if (this.auto) { this.pause -= dt; if (this.pause <= 0) { let e = this.E.envie(this); if (Array.isArray(e)) { this.q.push(...e.slice(1)); e = e[0]; } this.act = e || null; if (this.act) this.act._t = 0; } }
+        }
+        if (this.tapis !== undefined) { this.s += cl(this.tapis - this.s, -300 * dt, 300 * dt); this.tr += this.s * dt; return; }   // sur place (essais)
+        const a = this.act; if (!a) { this.s = Math.max(0, this.s - 200 * dt); return; }
+        a._t += dt;
+        const versDir = (x) => { const d = x - this.X; if (Math.abs(d) > 3 && Math.sign(d) !== this.dir) { this.tourner(dt); return false; } return true; };
+        if (this.tourne > 0) { this.tourner(dt); return; }
+        if (a.va !== undefined) {
+          if (this.etat !== "debout" && a._t < 0.05) this.mettre("debout");
+          if (!versDir(a.va)) return;
+          const d = Math.abs(a.va - this.X), vmax = a.v || (a.vite ? this.E.vit[1] : this.E.vit[0]), acc = a.vite ? 260 : 90;
+          const cible = Math.min(vmax, Math.sqrt(2 * acc * 0.8 * d));
+          this.s += cl(cible - this.s, -acc * dt * 1.4, acc * dt);
+          const pasx = Math.min(d, this.s * dt); this.X += this.dir * pasx; this.tr += pasx;
+          if (d < 0.6 && this.s < 8) { this.s = 0; this.X = a.va; this.act = null; }
+        } else if (a.tourne) {
+          if (this.dir === a.tourne) { this.act = null; return; }
+          this.tourner(dt);
+        } else if (a.saut) {
+          const [x1, y1] = a.saut;
+          if (!this.saut) { if (!versDir(x1)) return; this.s = Math.max(0, this.s - 300 * dt); if (this.s > 0) return; this.saut = { ph: "prep", t: 0, x0: this.X, y0: this.Y, x1, y1 }; this.mettre("debout"); }
+          const S = this.saut; S.t += dt;
+          if (S.ph === "prep" && S.t > 0.36) { S.ph = "vol"; S.t = 0; S.T = 0.4 + Math.abs(S.x1 - S.x0) / 900 + Math.max(0, S.y0 - S.y1) / 700; }
+          if (S.ph === "vol") {
+            const u = cl(S.t / S.T, 0, 1); this.ju = u;
+            const h = Math.max(14, S.y0 - S.y1 + 16, Math.abs(S.x1 - S.x0) * 0.18);
+            this.X = lerp(S.x0, S.x1, u);
+            const top = Math.min(S.y0, S.y1) - h, yA = S.y0, yB = S.y1;
+            const k = (Math.sqrt(yA - top) / (Math.sqrt(yA - top) + Math.sqrt(yB - top))) || 0.5;
+            this.Y = u < k ? lerp(yA, top, 1 - (1 - u / k) ** 2) : lerp(top, yB, ((u - k) / (1 - k)) ** 2);
+            const vx = (S.x1 - S.x0) / S.T, vy = u < k ? -2 * (yA - top) * (1 - u / k) / (k * S.T) : 2 * (yB - top) * ((u - k) / (1 - k)) / ((1 - k) * S.T);
+            this.pitch = cl(Math.atan2(vy, Math.abs(vx) + 60) / RAD * 0.55, -28, 28);
+            if (u >= 1) { S.ph = "pose"; S.t = 0; this.X = S.x1; this.Y = S.y1; this.pitch = 0; this.p.crouch.vel += 9; this.tr = 0; this.legs.forEach((l) => { l.st = true; }); this.recaler(); }
+          }
+          if (S.ph === "pose" && S.t > 0.32) { this.saut = null; this.act = null; }
+        } else if (a.etat) {
+          this.s = Math.max(0, this.s - 200 * dt);
+          if (this.s > 0) return;
+          if (a._d === undefined) { a._d = a.d ?? 2; this.mettre(a.etat); }
+          if (a._t > a._d) this.act = null;
+        } else if (a.clic) {
+          this.s = 0;
+          if (a._t < 0.05) this.mettre(a.nom || this.E.clicEtat);
+          if (a._t > this.E.clicDuree) { this.act = null; if (a.nom === this.E.clicDort) this.mettre("dodo"); }
+        } else if (a.fin) { this.act = null; a.fin(this); }
+        else this.act = null;
+      }
+      tourner(dt) {
+        if (this.tourne <= 0) { this.tourne = 0.001; this.s = 0; }
+        this.tourne += dt / 0.34;
+        if (this.tourne >= 1) { this.tourne = 0; this.dir = -this.dir; this.tr = 0; this.recaler(); }
+      }
+      recaler() { this.legs.forEach((l, i) => { l.tr = this.tr + (l.x || this.jx[i]); l.st = true; }); }
+      // ---- allure : pieds posés au sol (pas de glissement), vol des pattes, galop / marche mêlés selon la vitesse ----
+      allure(dt) {
+        const E = this.E, g = lisse((this.s - E.vCourse * 0.75) / (E.vCourse * 0.5)), A0 = E.allures[0], A1 = E.allures[1];
+        const stride = lerp(A0.stride, A1.stride, g), duty = lerp(A0.duty, A1.duty, g), lift = lerp(A0.lift, A1.lift, g);
+        this.g = g; this.phi = frac(this.phi + this.s / stride * dt);
+        E.legs.forEach((L, i) => {
+          const l = this.legs[i], off = lerp(L.off[0], L.off[1], g), p = frac(this.phi - off), jt = this.tr + this.jx[i];
+          if (p < duty) { l.st = true; l.y = 0; l.q = 0; }
+          else {
+            if (l.st) { l.st = false; l.lift = l.tr; }
+            const q = (p - duty) / (1 - duty), but = jt + (1 - p) * stride + stride * duty / 2;
+            l.tr = lerp(l.lift, but, lisse(q)); l.y = -lift * Math.sin(Math.PI * q) * (L.k === "f" ? 1.15 : 1); l.q = q;
+          }
+          if (this.s < 1.5 && this.p.gw.v < 0.05) { l.tr = jt; l.st = true; }
+          l.x = l.tr - this.tr;
+        });
+      }
+      // ---- dessin ----
+      dessiner() {
+        if (!this.horsPage && !this.place()) return;
+        const sf = this.surfaceSous(), pr = this.p.purr ? this.p.purr.v : 0, j = pr * 0.18 * Math.sin(this.t * 2 * Math.PI * 9);
+        const sx = this.tourne > 0 ? this.dir * Math.cos(Math.PI * this.tourne) : this.dir, sxx = Math.abs(sx) < 0.04 ? 0.04 * Math.sign(sx || 1) : sx;
+        this.ombre.debut(); this.A.debut(); this.H.debut(); this.B.debut();
+        const G = this.E.geo(this);
+        const gy = sf.y - this.Y, hauteur = -gy;
+        this.ombre.g.setAttribute("transform", `translate(${f1(this.X)} ${f1(this.Y)}) scale(${f1(Math.abs(sxx) * 0.4 + 0.6)} 1)`);
+        this.ombre.s("ellipse", Object.assign(ellipse([G.ombreX * this.dir, gy - 0.5], G.ombreR, 4.2), { fill: "#000", opacity: f1(0.3 / (1 + Math.max(0, -hauteur) / 25)) }));
+        this.corps.setAttribute("transform", `translate(${f1(this.X)} ${f1(this.Y + j)}) scale(${f1(sxx * 100) / 100} 1) rotate(${f1(this.pitch)} ${pt(G.pivot)})`);
+        this.E.dessin(this, G);
+        this.ombre.fin(); this.A.fin(); this.H.fin(); this.B.fin();
+      }
+    }
+
+    // =====================================================================================
+    //  LE CHAT (roux tigré : rayures plus foncées, poitrail, museau, chaussettes et bout de queue blancs, yeux verts)
+    // =====================================================================================
+    const CHAT = {
+      nom: "chat",
+      pal: { base: "#c86a2e", ombre: "#97481f", loin: "#a95424", raie: "#8a3c17", blanc: "#eee3cf", blancO: "#c8b79c", blancL: "#d6c8ae",
+        rose: "#d98a82", nez: "#c46a66", oeil: "#a6c43a", pup: "#1b120c", trait: "#3b2013", moust: "#f6eedf" },
+      def: { len: 36, hipH: 25, shH: 27, bx: 0, hdx: 13, hdy: -12, hr: 0, fa: 1, ear: 0, eye: 1, sq: 0, tailA: 15, tailC: 9, tailW: 6, tailF: 0.3,
+        crouch: 0, arch: 1, sag: 1.5, curl: 0, mt: 72, fdx: 1, fy: 0, rdx: 2, ry: 0, purr: 0, lick: 0, wash: 0, ext: 0, front: 0, gw: 0, air: 0, sit: 0 },
+      w: { hipH: [11, 0.75], shH: [8, 0.82], len: [8, 0.8], hdx: [12, 0.8], hdy: [12, 0.8], hr: [11, 0.6], fa: [6, 1], ear: [16, 0.4], eye: [32, 1],
+        tailA: [5, 0.7], tailC: [5, 0.7], crouch: [15, 0.5], curl: [3.2, 1], fdx: [9, 0.85], fy: [10, 0.8], rdx: [9, 0.85], ry: [10, 0.8], mt: [9, 0.8],
+        lick: [7, 1], wash: [6, 1], ext: [6, 1], front: [3.5, 1], gw: [7, 1], air: [9, 1], purr: [4, 1], sq: [8, 1], bx: [6, 1], sit: [5, 1] },
+      poses: {
+        debout: {},
+        marche: { tailA: 38, tailC: 11, tailW: 7, tailF: 0.9 },
+        course: { tailA: 6, tailC: 2, tailW: 11, tailF: 2.2, ear: 12, hdx: 15, hdy: -8, hr: -4 },
+        assis: { len: 15, hipH: 11, shH: 28, bx: -4, hdx: 8, hdy: -13, hr: -4, tailA: -62, tailC: -30, tailW: 2, tailF: 0.2, mt: 3, fdx: 3, rdx: 14, arch: 3, sag: 0, front: 1, sit: 1 },
+        couche: { len: 30, hipH: 11, shH: 12, hdx: 12, hdy: -11, tailA: -35, tailC: -16, tailW: 3, mt: 0, fdx: 12, rdx: 9, sag: 0, arch: 2, sit: 0.5 },
+        boule: { len: 20, hipH: 10, shH: 9, hdx: 10, hdy: 1, hr: 30, eye: 0, ear: 9, tailA: -112, tailC: -21, tailW: 0, mt: 0, fdx: 5, rdx: 9, curl: 1, sag: 0, arch: 3, front: 1, sit: 0.5 },
+        ronron: { len: 20, hipH: 10, shH: 9, hdx: 10, hdy: 0, hr: 24, eye: 0, ear: 6, tailA: -112, tailC: -21, tailW: 1.5, tailF: 0.8, mt: 0, fdx: 5, rdx: 9, curl: 1, sag: 0, arch: 3, front: 1, sit: 0.5, purr: 1 },
+        toilette: { len: 15, hipH: 11, shH: 28, bx: -4, hdx: 9, hdy: -11, hr: 24, tailA: -62, tailC: -30, tailW: 1, mt: 3, fdx: 3, rdx: 14, arch: 3, sag: 0, front: 1, sq: 0.6, lick: 1, sit: 1 },
+        etire: { len: 41, hipH: 27, shH: 11, hdx: 15, hdy: -4, hr: -14, tailA: 58, tailC: 4, fdx: 17, rdx: 1, eye: 0.15, ear: 10, arch: -5, sag: -1 },
+        etire2: { len: 34, hipH: 19, shH: 25, hdx: 14, hdy: -10, tailA: 25, ext: 1, eye: 0.4 },
+        calin: { len: 15, hipH: 11, shH: 28, bx: -4, hdx: 9, hdy: -14, tailA: 80, tailC: 5, tailW: 3, tailF: 3.5, mt: 3, fdx: 3, rdx: 14, sq: 1, purr: 1, ear: 6, fa: 0.35, arch: 3, sag: 0, sit: 1 },
+      },
+      // pattes : arrière proche, avant loin, arrière loin, avant proche (décalages de phase marche / galop)
+      legs: [{ k: "r", loin: 0, off: [0, 0] }, { k: "f", loin: 1, off: [0.1, 0.5] }, { k: "r", loin: 1, off: [0.5, 0.1] }, { k: "f", loin: 0, off: [0.6, 0.6] }],
+      allures: [{ stride: 25, duty: 0.62, lift: 5 }, { stride: 62, duty: 0.33, lift: 8 }],
+      vit: [36, 140], vCourse: 70,
+      tailN: 5, tailL: [9, 9, 9, 8.5, 8],
+      clicEtat: "calin", clicDort: "ronron", clicDuree: 3.6,
+      repos: (b) => b.o.repos || (b.surfaceSous().nom === "sol" ? "assis" : "dodo"),
+      pose(b, nom) {
+        if (nom === "dodo") return b.te < 1.3 && !b.o.dejaEndormi && facteur() !== 0 ? "couche" : "boule";
+        if (nom === "etire") return b.te < 1.8 ? "etire" : b.te < 3.1 ? "etire2" : "debout";
+        return nom;
+      },
+      // ce qu'il a envie de faire : chez lui (maison), il dort surtout ; « sage » = il reste roulé en boule à sa place
+      envie(b) {
+        const m = b.o.maison, r = Math.random(), somme = () => 40 + Math.random() * 80;
+        if (b.o.sage && b.o.sage()) return { etat: "dodo", d: 20 };
+        if (m) {
+          const sf = b.surfaceSous(), x = cl(m[0] + (Math.random() < 0.5 ? -1 : 1) * (30 + Math.random() * 70), sf.x0 + 30, sf.x1 - 30);
+          if (Math.abs(b.X - m[0]) > 1) return [{ va: m[0] }, { tourne: 1 }, { etat: "dodo", d: somme() }];
+          if (b.etat === "dodo") return r < 0.4 ? { etat: "etire", d: 3.6 } : { etat: "assis", d: 2 + Math.random() * 3 };
+          return r < 0.25 ? { etat: "toilette", d: 5 } : r < 0.4 ? { etat: "assis", d: 3 + Math.random() * 3 } : r < 0.52 && sf.nom !== "sol" ? { saut: [x, sf.y] }
+            : r < 0.75 ? { va: x } : r < 0.85 ? { etat: "etire", d: 3.6 } : [{ tourne: 1 }, { etat: "dodo", d: somme() }];
+        }
+        const sf = b.surfaceSous(), x = lerp(sf.x0 + 30, sf.x1 - 30, Math.random());
+        return r < 0.25 ? { va: x, vite: Math.random() < 0.15 } : r < 0.45 ? { etat: "assis", d: 3 + Math.random() * 4 } : r < 0.55 ? { etat: "toilette", d: 5 } : r < 0.63 ? { etat: "etire", d: 3.6 } : { etat: "dodo", d: 12 + Math.random() * 20 };
+      },
+      mod: modChat, geo: geoChat, dessin: dessinChat,
+    };
+
+    function modChat(b, T, dt) {
+      const te = b.te, e = b.etat;
+      if (e === "toilette") {
+        const c = te % 5.2;
+        if (c < 2.8) { T.hr = 24 + 6 * Math.sin(2 * Math.PI * 3.1 * te); T.lick = 1; T.wash = 0; }
+        else { T.lick = 0; T.wash = 1; T.hr = -4 + 9 * Math.sin(2 * Math.PI * 1.5 * te); T.fa = 0.7; T.ear = 14; }
+      }
+      if (e === "calin") { T.hr = -8 + 13 * Math.sin(2 * Math.PI * 0.75 * te); T.hdx = 9 + 2.2 * Math.sin(2 * Math.PI * 0.75 * te + 0.6); }
+      if (e === "assis") { const c = te % 8; T.fa = c > 3.5 && c < 5.5 ? 0.25 : 1; T.hr = c > 5.5 && c < 7 ? 8 : -4; }
+      if (e === "debout" && b.s < 1) { T.hr = 3 * Math.sin(b.t * 0.7); }
+      if ((e === "dodo" || e === "ronron") && b.te > 2 && dt > 0 && Math.random() < dt * 0.25) b.queue[b.queue.length - 1].vel += 400;
+      if (b.saut && b.saut.ph === "prep") { T.tailA = -5; T.hr = -10; T.ear = -4; }
+      if (b.saut && b.saut.ph === "vol") { T.tailA = 20; T.tailC = -4; }
+      // queue : chaque segment suit le précédent avec retard (chevauchement)
+      const n = b.queue.length;
+      for (let i = 0; i < n; i++) {
+        const wv = b.p.tailW.v * Math.sin(2 * Math.PI * b.p.tailF.v * b.t - 0.9 * i) * (0.4 + 0.6 * i / (n - 1));
+        b.queue[i].c = b.p.tailA.v + i * b.p.tailC.v + wv;
+        if (dt > 0) { const k = 2; for (let s = 0; s < k; s++) pas(b.queue[i], dt / k); } else { b.queue[i].v = b.queue[i].c; b.queue[i].vel = 0; }
+      }
+    }
+    function geoChat(b) {
+      const P = {}; for (const k in b.p) P[k] = b.p[k].v;
+      const E = b.E, g = b.g || 0, gw = P.gw, ph = b.phi, t = b.t;
+      const br = Math.sin(2 * Math.PI * t / lerp(1.7, 3.8, P.curl)) * lerp(0.35, 1, P.curl);
+      // le corps bouge avec l'allure (roulis de la marche, étirement / contraction du galop)
+      const bobH = gw * ((1 - g) * 0.8 * Math.cos(4 * Math.PI * (ph - 0.15)) + g * 3.5 * Math.sin(2 * Math.PI * (ph - 0.75)));
+      const bobS = gw * ((1 - g) * 0.8 * Math.cos(4 * Math.PI * (ph - 0.4)) + g * 3.5 * Math.sin(2 * Math.PI * (ph - 0.25)));
+      const len = P.len - 3 * P.crouch + gw * g * 7 * Math.cos(2 * Math.PI * (ph - 0.3));
+      const hipH = P.hipH - 9 * P.crouch + bobH + br * 0.3, shH = P.shH - 7 * P.crouch + bobS + br * 0.4;
+      const H = [P.bx - len / 2, -hipH], C = [P.bx + len / 2, -shH];
+      const rH = 11 + 3.5 * P.curl + br * 0.25, rC = 11.5 + 2 * P.curl + br * 0.25, ba = ang(H, C);
+      const Jr = add(H, [3, 3]), Jf = add(C, [2, 4]);
+      b.jx = [Jr[0], Jf[0], Jr[0], Jf[0]];
+      const Hd = add(C, [P.hdx, P.hdy - bobS * 0.8 + 3 * P.crouch]);
+      const hr = P.hr;
+      const pieds = E.legs.map((L, i) => {
+        const lg = b.legs[i], J = L.k === "r" ? Jr : Jf;
+        let F = L.k === "r" ? [H[0] + P.rdx, P.ry] : [C[0] + P.fdx, P.fy];
+        F = lp(F, [lg.x, lg.y], gw);
+        const air = L.k === "r" ? add(J, lp([-15, 6], [-3, 15], b.ju)) : add(J, lp([5, 9], [9, 17], b.ju));
+        F = lp(F, air, P.air);
+        let mt = P.mt + (L.k === "r" ? 28 * Math.sin(Math.PI * lg.q) * gw : 0);
+        if (L.k === "f" && !L.loin) {
+          const bouche = add(Hd, rot([7, 6], hr)), oreille = add(Hd, rot([-1, -8 + 2.5 * Math.sin(t * 9)], hr));
+          F = lp(F, add(bouche, [-1, 3]), P.lick); F = lp(F, oreille, P.wash);
+        }
+        if (L.k === "r" && !L.loin) { F = lp(F, [H[0] - 23, -2], P.ext); mt = lerp(mt, 168, P.ext); }
+        return { F, mt };
+      });
+      const sol = (p) => [p[0], Math.min(p[1], 0)];
+      const jambes = E.legs.map((L, i) => {
+        const o = L.loin ? [2.5, -1.2] : [0, 0], J = add(L.k === "r" ? Jr : Jf, o);
+        let { F, mt } = pieds[i]; F = add(F, o);
+        if (L.k === "r") {
+          // jarret : la cuisse et le tibia vont jusqu'au jarret ; s'il est trop loin, tout le bas de la patte suit (rien ne se détache)
+          const v = mul([Math.cos(mt * RAD), Math.sin(mt * RAD)], 8), hock = sub(F, v);
+          const [K, M] = ik(J, hock, 12, 12, -1), K2 = P.air > 0.3 ? K : sol(K);
+          return { k: "r", loin: L.loin, J, K: K2, M, F: add(M, v) };
+        }
+        const [K, F2] = ik(J, F, 11.8, 12, 1); return { k: "f", loin: L.loin, J, K: P.air > 0.3 ? K : sol(K), F: F2 };
+      });
+      // queue
+      const T0 = add(H, rot([-rH * 0.85, -rH * 0.4], ba)), q = [T0];
+      for (let i = 0; i < b.queue.length; i++) {
+        const a = b.queue[i].v * RAD, L = E.tailL[i], pr = q[q.length - 1];
+        const n = [pr[0] - Math.cos(a) * L, pr[1] - Math.sin(a) * L]; if (P.air < 0.3) n[1] = Math.min(n[1], -1.3); q.push(n);
+      }
+      return { P, H, C, rH, rC, ba, Hd, hr, jambes, queue: q, ombreX: P.bx, ombreR: 26 + len * 0.35 + 2 * P.curl, pivot: [P.bx, -(hipH + shH) / 2] };
+    }
+    function corpsChat(G) {
+      const { H, C, rH, rC, P } = G, u = [(C[0] - H[0]), (C[1] - H[1])], d = Math.hypot(...u) || 1, n = [u[1] / d, -u[0] / d];
+      const Ht = add(H, mul(n, rH)), Ct = add(C, mul(n, rC)), Cb = sub(C, mul(n, rC)), Hb = sub(H, mul(n, rH));
+      const dos = add(lp(Ht, Ct, 0.5), mul(n, P.arch)), ventre = sub(lp(Cb, Hb, 0.5), mul(n, P.sag));
+      const uu = mul(u, 1 / d);
+      return { d: `M${pt(Ht)}Q${pt(dos)} ${pt(Ct)}${arc2(C, rC, uu, Cb, 1)}Q${pt(ventre)} ${pt(Hb)}${arc2(H, rH, mul(uu, -1), Ht, 1)}Z`, n, u: uu, Ht, Ct, dos, Hb, Cb };
+    }
+    function dessinChat(b, G) {
+      const K = b.pal, A = b.A, B = b.B, Hh = b.H, P = G.P, cid = `url(#${b.clipId})`;
+      const nrm = (a, c) => { const d = dist(a, c) || 1; return [-(c[1] - a[1]) / d, (c[0] - a[0]) / d]; };
+      // une patte : du bout vers l'attache, chaque segment sous le précédent, rotule ronde de rayon décroissant
+      const patte = (j, coul, near) => {
+        const pied = near ? K.blanc : K.blancL;
+        if (j.k === "r") {
+          A.s("path", { d: capsule(j.M, j.F, 3, 2.6), fill: coul });
+          A.s("path", { d: capsule(lp(j.M, j.F, 0.42), j.F, 3.05, 2.75), fill: pied });
+          A.s("ellipse", Object.assign(ellipse(add(j.F, [1.4, -1.6]), 3.6, 2.4), { fill: pied }));
+          A.s("path", { d: capsule(j.K, j.M, 4.2, 3.3), fill: coul });
+          A.si(near, "path", { d: travers(lp(j.K, j.M, 0.38), nrm(j.K, j.M), 2.8) + travers(lp(j.K, j.M, 0.68), nrm(j.K, j.M), 2.5), stroke: K.raie, "stroke-width": 1.6, "stroke-linecap": "round", fill: "none" });
+          A.s("path", { d: capsule(j.J, j.K, 6.5, 4.6), fill: coul });
+        } else {
+          A.s("path", { d: capsule(j.K, j.F, 3.3, 2.8), fill: coul });
+          A.s("path", { d: capsule(lp(j.K, j.F, 0.6), j.F, 3.1, 2.95), fill: pied });
+          A.s("ellipse", Object.assign(ellipse(add(j.F, [1.4, -1.6]), 3.6, 2.4), { fill: pied }));
+          A.s("path", { d: capsule(j.J, j.K, 4.6, 3.7), fill: coul });
+          A.si(near, "path", { d: travers(lp(j.J, j.K, 0.55), nrm(j.J, j.K), 3.0) + travers(lp(j.K, j.F, 0.3), nrm(j.K, j.F), 2.2), stroke: K.raie, "stroke-width": 1.6, "stroke-linecap": "round", fill: "none" });
+        }
+      };
+      const loin = G.jambes.filter((j) => j.loin), pres = G.jambes.filter((j) => !j.loin);
+      loin.forEach((j) => patte(j, K.loin, false));
+      // queue : dessinée derrière le corps, et une deuxième fois devant qui apparaît en fondu quand il s'assoit (pas de saut de couche)
+      const queue = (cal, op) => {
+        const q = G.queue, n = q.length, w = q.map((_, i) => lerp(6.4, 3.6, i / (n - 1))), R = ruban(q, w), ok = op > 0.02;
+        cal.si(ok, "g", { opacity: f1(op) });
+        const g = cal.el[cal.i - 1];
+        if (!g._c) g._c = new Calque(g);
+        const c = g._c; c.debut();
+        c.s("path", { d: R.d, fill: K.base });
+        let rr = "";
+        for (let i = 1; i < n - 1; i++) rr += travers(lp(q[i], q[i + 1], 0.15), R.N[i], w[i] * 0.36);
+        c.s("path", { d: rr, stroke: K.raie, "stroke-width": 2.2, "stroke-linecap": "round", fill: "none" });
+        const tip = lp(q[n - 2], q[n - 1], 0.25);
+        c.s("path", { d: courbe([tip, q[n - 1]]), stroke: K.blanc, "stroke-width": 3.9, "stroke-linecap": "round", fill: "none" });
+        c.fin();
+      };
+      const fr = lisse((P.front - 0.15) / 0.7);
+      queue(A, 1);
+      // corps
+      const cs = corpsChat(G); b.clipPath.setAttribute("d", cs.d);
+      A.s("path", { d: cs.d, fill: K.base });
+      const mid = lp(G.H, G.C, 0.5), baD = G.ba;
+      A.s("ellipse", Object.assign(ellipse(sub(mid, mul(cs.n, (G.rH + G.rC) * 0.5 * 0.95)), dist(G.C, G.H) / 2 + 16, 11, G.ba), { fill: K.ombre, "clip-path": cid, opacity: 0.75 }));
+      A.s("ellipse", Object.assign(ellipse(add(G.C, rot([G.rC * 0.62, G.rC * 0.5], G.ba)), 6.5, 9, G.ba), { fill: K.blanc, "clip-path": cid }));
+      const raies = [0.12, 0.3, 0.48, 0.66, 0.82], vis = P.curl < 0.9;
+      let rd = "";
+      if (vis) for (const f of raies) {
+        const a = lp(cs.Ht, cs.Ct, f), aa = add(a, mul(cs.n, 1.5)), bb = sub(a, mul(cs.n, (G.rH + G.rC) * 0.85)), c = add(lp(aa, bb, 0.5), mul(cs.u, -3));
+        rd += `M${pt(aa)}Q${pt(c)} ${pt(bb)}`;
+      }
+      A.si(vis, "path", { d: rd, stroke: K.raie, "stroke-width": 2.6, "stroke-linecap": "round", fill: "none", "clip-path": cid });
+      A.si(!vis, "path", { d: `M${pt(lp(cs.Ht, cs.Ct, 0.3))}l-1 6M${pt(lp(cs.Ht, cs.Ct, 0.55))}l-1 6.5M${pt(lp(cs.Ht, cs.Ct, 0.78))}l-0.5 6`, stroke: K.raie, "stroke-width": 2.4, "stroke-linecap": "round", fill: "none", "clip-path": cid });
+      A.s("path", { d: `M${pt(add(cs.Ht, mul(cs.n, -1.5)))}Q${pt(add(cs.dos, mul(cs.n, -1.5)))} ${pt(add(cs.Ct, mul(cs.n, -1.5)))}`, stroke: "#fff", "stroke-width": 2, opacity: 0.2, fill: "none", "clip-path": cid });
+      // pattes proches (la cuisse arrière, grosse, couvre le haut de la patte)
+      const rj = pres.find((j) => j.k === "r"), fj = pres.find((j) => j.k === "f");
+      patte(rj, K.base, true);
+      const ca = ang(rj.J, rj.K);
+      A.s("ellipse", Object.assign(ellipse(lp(rj.J, rj.K, 0.42), dist(rj.J, rj.K) / 2 + 5.5, 8, ca), { fill: K.base }));
+      A.s("path", { d: `M${pt(add(lp(rj.J, rj.K, 0.2), rot([0, 7], ca)))}Q${pt(add(rj.K, [2, -1]))} ${pt(add(lp(rj.J, rj.K, 0.85), rot([0, -6], ca)))}`, stroke: K.ombre, "stroke-width": 1.4, fill: "none", opacity: 0.8 });
+      patte(fj, K.base, true);
+      // cou
+      A.s("path", { d: capsule(add(G.C, rot([3, -3], baD)), add(G.Hd, [-2, 3]), 7, 6), fill: K.base });
+      A.s("path", { d: capsule(add(lp(G.C, G.Hd, 0.55), [2, 3]), add(G.Hd, [2, 6]), 4, 4), fill: K.blanc });
+      // tête
+      b.tete.setAttribute("transform", `translate(${pt(G.Hd)}) rotate(${f1(G.hr)})`);
+      teteChat(b, Hh, P, K);
+      // queue devant (assis, en boule)
+      queue(B, fr);
+      // ronron : petites ondes près de la gorge
+      for (let i = 0; i < 3; i++) {
+        const ph = frac(b.t * 1.2 + i / 3), o = P.purr * Math.sin(Math.PI * ph);
+        const c = add(G.Hd, [6 + ph * 10, 12 + i * 0.5 - ph * 6]);
+        B.si(o > 0.02, "path", { d: `M${pt(add(c, [0, -2.5]))}q2 2.5 0 5`, stroke: "#f2d9b0", "stroke-width": 1.3, fill: "none", opacity: f1(o * 0.8), "stroke-linecap": "round" });
+      }
+    }
+    function teteChat(b, H, P, K) {
+      const p = cl(P.fa, 0, 1), o = P.eye * (1 - 0.82 * P.sq);
+      const oreille = (x, loin) => {
+        const base = [x, -6.4], r = (loin ? 6 : -4) - P.ear * (loin ? -0.6 : 1);
+        const a = add(base, rot([-4, 1.5], r)), c = add(base, rot([3.6, 0.5], r)), tip = add(base, rot([-0.6, -9.5], r));
+        H.s("path", { d: triangle(a, tip, c), fill: loin ? K.loin : K.base, "stroke-linejoin": "round", stroke: loin ? K.loin : K.base, "stroke-width": 1.5 });
+        H.s("path", { d: triangle(lp(a, c, 0.18), lp(tip, base, 0.22), lp(c, a, 0.2)), fill: K.rose, opacity: loin ? 0.6 : 0.9 });
+      };
+      oreille(lerp(5, 2.2, p), true);
+      H.s("path", { d: `M-10 -1C-10 -8 -5 -10 0 -10C6 -10 10.5 -6 10.5 -1C10.5 4 7 8.5 1 8.8C-3 9 -6 8 -8 6.5L-11.5 7.5L-9.6 4.2C-10 3 -10 1 -10 -1Z`, fill: K.base });
+      oreille(lerp(-5, -3.2, p), false);
+      const mx = lerp(0, 7.8, p);
+      H.s("ellipse", Object.assign(ellipse([mx, 3.2], lerp(4.8, 4.4, p), 3.6), { fill: K.blanc }));
+      H.s("ellipse", Object.assign(ellipse([mx - 0.5 * p, 6], lerp(3.6, 3, p), 2.2), { fill: K.blancO, opacity: 0.6 }));
+      H.s("path", { d: `M${f1(mx - 2.5)} -9.2l0.8 4M${f1(mx - 5.5)} -8.8l1.4 3.6M${f1(mx + 0.4 - 1.5 * p)} -9l0 3.8`, stroke: K.raie, "stroke-width": 1.4, "stroke-linecap": "round", fill: "none" });
+      const nx = lerp(0, 11.4, p);
+      H.s("path", { d: `M${f1(nx - 1.8)} 1L${f1(nx + 1.4)} 1L${f1(nx - 0.2)} 3Z`, fill: K.nez });
+      H.s("path", { d: `M${f1(nx - 0.2)} 3q-1.4 2 -3 1.2M${f1(nx - 0.2)} 3q1.2 2 2.6 1`, stroke: K.trait, "stroke-width": 0.8, fill: "none", "stroke-linecap": "round" });
+      let mo = "";
+      for (let i = 0; i < 3; i++) mo += `M${f1(mx - 1)} ${f1(3.6 + i)}q-8 ${f1(-1.5 + i * 1.4)} -12 ${f1(-0.5 + i * 2.6)}`;
+      H.s("path", { d: mo, stroke: K.moust, "stroke-width": 0.5, opacity: 0.7, fill: "none" });
+      const oeil = (x, sc) => {
+        const ouvert = o > 0.2;
+        H.si(ouvert, "ellipse", Object.assign(ellipse([x, -1.4], 2.1 * sc, 2.4 * o), { fill: K.oeil, stroke: K.trait, "stroke-width": 0.6 }));
+        H.si(ouvert, "ellipse", Object.assign(ellipse([x + 0.2 * sc, -1.4], 0.65 * sc, 2 * o), { fill: K.pup }));
+        H.si(ouvert, "circle", { cx: f1(x - 0.6 * sc), cy: f1(-2.4 * o), r: 0.5, fill: "#fff" });
+        H.si(!ouvert, "path", { d: `M${f1(x - 2 * sc)} -1.4q${f1(2 * sc)} 1.6 ${f1(4 * sc)} 0`, stroke: K.trait, "stroke-width": 1, fill: "none", "stroke-linecap": "round" });
+      };
+      oeil(lerp(3.6, 9, p), lerp(1, 0.38, p));
+      oeil(lerp(-3.6, 4.6, p), 1);
+      // bonnet de Noël (s'il en porte un) : posé entre les oreilles, il suit la tête
+      const ch = b.o.chapeau === "noel";
+      H.si(ch, "path", { d: "M-7 -8 Q2 -27 15 -20 L11 -9 Z", fill: "#c4122f" });
+      H.si(ch, "rect", { x: -8.5, y: -10.5, width: 20, height: 4.4, rx: 2.2, fill: "#f4f1ea" });
+      H.si(ch, "circle", { cx: 15.5, cy: -20.5, r: 2.9, fill: "#f4f1ea" });
+    }
+
+    // ---------- boucle commune : 60 images/s ; arrêtée quand la page est cachée ou qu'aucun pantin n'est à l'écran ----------
+    const BETES = new Set(), CACHE = new Map(); let raf = 0, avant = 0, veille = 0, enPause = false;
+    function etape(b, dt, f) {
+      if (f === 0) { if (!b._fige) { b.q = []; b.act = null; b.s = 0; b.saut = null; if (b.o.maison) { b.X = b.o.maison[0]; b.Y = b.o.maison[1]; } b.mettre(b.etatRepos()); b.fige(); b.dessiner(); b._fige = true; } return; }
+      b._fige = false; b.tick(dt * f);
+    }
+    function boucle(ts) {
+      raf = 0; const f = facteur(), dt = avant ? Math.min(0.05, (ts - avant) / 1000) : 0.016; avant = ts;
+      let vu = false;
+      for (const b of BETES) { if (!b.place()) continue; vu = true; etape(b, dt, f); if (f) b.dessiner(); }
+      relancer(vu && f !== 0);
+    }
+    function relancer(vite) {
+      if (enPause || raf || veille || !BETES.size || document.hidden) return;
+      if (vite) raf = requestAnimationFrame(boucle);
+      else veille = setTimeout(() => { veille = 0; avant = 0; raf = requestAnimationFrame(boucle); }, 700);
+    }
+    document.addEventListener("visibilitychange", () => { avant = 0; relancer(true); });
+    window.RbbPantins = {
+      creer(hote, espece, o) {
+        const b = new Bete(hote, ESPECES[espece] || CHAT, Object.assign({}, o || {}));
+        BETES.add(b); relancer(true); return b;
+      },
+      // une image fixe (texte SVG) du pantin au repos, pour les aperçus du salon dessinés hors de la page
+      statique(espece, o) {
+        o = Object.assign({}, o || {}); const k = JSON.stringify([espece, o]);
+        if (CACHE.has(k)) return CACHE.get(k);
+        const b = new Bete(null, ESPECES[espece] || CHAT, Object.assign(o, { horsPage: true }));
+        b.horsPage = true; b.t = 1.5; b.cligne = 0; b.mettre(o.etat || b.etatRepos()); b.te = 30; b.fige(); b.dessiner();
+        let h = b.racine.outerHTML.replace(/\bpclip(\d+)_\d+/g, "pfixe$1");
+        h = h.replace(/<g class="pantin/, '<g aria-hidden="true" class="pantin');
+        CACHE.set(k, h); return h;
+      },
+      retirer(b) { BETES.delete(b); clearTimeout(b._cf); try { b.racine.remove(); } catch (_) {} },
+      espece(nom, E) { ESPECES[nom] = E; },
+      // pour les captures : le temps n'avance plus qu'à la main
+      pause() { enPause = true; cancelAnimationFrame(raf); raf = 0; clearTimeout(veille); veille = 0; },
+      avancer(s, pasT) { pasT = pasT || 1 / 60; const f = facteur(); for (let k = 0; k < s / pasT - 1e-6; k++) for (const b of BETES) if (b.place()) etape(b, pasT, f); if (f) for (const b of BETES) b.dessiner(); },
+      betes: () => [...BETES],
+      o: { f1, pt, add, sub, mul, lerp, lp, rot, cl, lisse, frac, dist, ang, RAD, capsule, membre, courbe, ruban, ik, triangle, ellipse, travers, Calque },
+    };
+    ESPECES.chat = CHAT;
+  })();
+  // ---- le chat du salon : un pantin articulé qui vit sur le canapé (ou sur le tapis) ----
+  // ancre = l'endroit de l'ancien dessin (les décorations des fêtes s'y calent) ; le chat dort à ancre + (4, 5)
+  const CHAT_NOIR = { base: "#1d1b20", ombre: "#121014", loin: "#151317", raie: "#28252c", blanc: "#2b282f", blancO: "#1f1d22", blancL: "#232026",
+    rose: "#4a3238", nez: "#3a2a30", oeil: "#e9c53a", pup: "#120f0a", trait: "#0b0a0c", moust: "#77737e" };
+  function chatHote(ax, ay, x0, x1, sol) {
+    const X = ax + 4, Y = ay + 5, noel = decoSeason() === "Noël", noir = specialDay() === "vendredi13";
+    let fixe = "";
+    try { fixe = RbbPantins.statique("chat", { x: X, y: Y, repos: "dodo", chapeau: noel ? "noel" : "", pal: noir ? CHAT_NOIR : null, surfaces: [{ nom: sol ? "sol" : "canape", x0, x1, y: Y }] }); } catch (_) {}
+    setTimeout(chatVeille, 0);
+    return `<g class="rbbChat" data-x="${X}" data-y="${Y}" data-x0="${x0}" data-x1="${x1}"${sol ? ` data-sol="1"` : ""}${noel ? ` data-noel="1"` : ""}${noir ? ` data-noir="1"` : ""}>${fixe}</g>`;
+  }
+  let chatSalon = null;
+  function chatVeille() {
+    if (chatSalon || !window.RbbPantins) return;
+    const hote = () => document.querySelector("#sstage .rbbChat"), h = hote(); if (!h) return;
+    const maj = (h, b) => {
+      const d = h.dataset, y = Number(d.y);
+      b.surfaces = [{ nom: d.sol ? "sol" : "canape", x0: Number(d.x0), x1: Number(d.x1), y }];
+      b.o.chapeau = d.noel ? "noel" : ""; b.pal = Object.assign({}, b.E.pal, d.noir ? CHAT_NOIR : {});
+    };
+    chatSalon = RbbPantins.creer(hote, "chat", { x: Number(h.dataset.x), y: Number(h.dataset.y), maison: [Number(h.dataset.x), Number(h.dataset.y)], auto: true,
+      etat: "dodo", dejaEndormi: true, repos: "dodo", pause: 20 + Math.random() * 40, surHote: maj,
+      sage: () => { try { return !!specialDay(); } catch (_) { return false; } } });   // un jour de fête, il reste roulé en boule à sa place
+  }
   function middleFront() {
     const sp = specialDay(), s = decoSeason(), lf = (() => { try { return lifeNow(); } catch (_) { return null; } })();
     const sofa2d = `<g ${hsAttrs("couch", 500, 640, 560, "Le canapé")}>
@@ -10987,8 +11566,8 @@ ${notes.slice(0, 6).map(n => { const pc = Number(n.pct);
         ${lf && lf.extra === "blanket" && decoSeason() !== "Noël" ? plaidSvg(574, plaidTop(), "#c49a58", "#8a6a34", "", "plaidVie") : ""}
         ${lf && lf.extra === "jacket" ? `<path d="M360 572 L420 566 L436 600 L428 650 L392 654 L380 604 Z" fill="#3a4a6e"/><path d="M420 566 L436 600" stroke="#2a3655" stroke-width="3"/>` : ""}
       </g>`;
-    const cat2d = (() => { const L = (() => { try { return lifeDay(); } catch (_) { return {}; } })(), at = L.cat === "sofa" ? [500, 566] : L.cat === "rug" ? [1150, 704] : null; if (!at) return "";
-      return `<g ${hsAttrs("cat2d", at[0] + 6, at[1], at[1] - 30, "Le chat")}><g transform="translate(${at[0]} ${at[1]})"><ellipse rx="30" ry="13" fill="#29272b"/><circle cx="24" cy="-4" r="10" fill="#29272b"/><path d="M18 -12 l3 -8 l4 7 Z M27 -12 l4 -7 l2 8 Z" fill="#29272b"/><path d="M-28 4 q-14 2 -10 -10" stroke="#29272b" stroke-width="5" fill="none" stroke-linecap="round"/>${decoSeason() === "Noël" ? `<path d="M14 -12 Q24 -34 40 -24 L34 -12 Z" fill="#c4122f"/><rect x="12" y="-14" width="24" height="5" rx="2.5" fill="#f4f1ea"/><circle cx="41" cy="-24" r="3.5" fill="#f4f1ea"/>` : ""}</g></g>`; })();
+    const cat2d = (() => { const L = (() => { try { return lifeDay(); } catch (_) { return {}; } })(), at = L.cat === "sofa" ? [500, 593, 330, 670] : L.cat === "rug" ? [1150, 707, 1010, 1290] : null; if (!at) return "";
+      return `<g ${hsAttrs("cat2d", at[0] + 6, at[1] - 10, at[1] - 40, "Le chat")}>${chatHote(at[0], at[1], at[2], at[3], L.cat === "rug")}</g>`; })();
     return `${sofa2d}${cat2d}
         <g class="bulb2d" aria-hidden="true" pointer-events="none">
           <!-- l'ampoule du plafond : rosace, fil torsadé, douille en laiton, ampoule à filament, et un halo doux qui éclaire le plafond -->
@@ -13997,7 +14576,7 @@ const FETE_RESUMES = {
   const R = (k) => { const x = Math.sin(k * 61.37 + 4.123) * 43758.5453; return x - Math.floor(x); };
   const stage = (c) => c.day <= 5 ? "entiere" : c.day === 6 ? "partage" : c.day <= 10 ? "entamee" : "fin";
   const GOLD = "#f2c64e", GOLD2 = "#c99a2a";
-  const catAt = () => { try { const L = lifeDay(); return L.cat === "sofa" ? [1140, 566] : L.cat === "rug" ? [1790, 704] : null; } catch (_) { return null; } };
+  const catAt = () => { try { const L = lifeDay(); return L.cat === "sofa" ? [1140, 593] : L.cat === "rug" ? [1790, 707] : null; } catch (_) { return null; } };
   const king = (c) => { const n = (c.profiles || []).filter(Boolean); return n.length ? String(n[(c.y + 7) % n.length]) : ""; };
 
   // couronne en carton doré (x, y = milieu de la base)
@@ -14031,7 +14610,8 @@ const FETE_RESUMES = {
   const cider = (x, y, lvl) => `<g transform="translate(${x} ${y})"><path d="M-7 0 L-7 -34 Q-7 -42 -3 -45 L-3 -56 L3 -56 L3 -45 Q7 -42 7 -34 L7 0 Z" fill="${lvl > 0 ? "#6a8a2a" : "#4a6420"}" opacity=".9"/>${lvl > 0 ? `<path d="M-6 -1 L-6 ${-1 - 30 * lvl} L6 ${-1 - 30 * lvl} L6 -1 Z" fill="#e0a93a" opacity=".55"/>` : ""}<rect x="-7" y="-26" width="14" height="13" fill="#f3ead2"/><text y="-17" text-anchor="middle" font-size="4.6" font-weight="800" fill="#7a3a1a">CIDRE</text><rect x="-3.4" y="-58" width="6.8" height="5" fill="#c43a2a"/></g>`;
   const bowl = (x, y, lvl) => `<g transform="translate(${x} ${y})"><path d="M-8 -12 Q-8 0 0 0 Q8 0 8 -12 Z" fill="#e8dcc4"/><ellipse cy="-12" rx="8" ry="2.4" fill="${lvl ? "#e0a93a" : "#cfc2a6"}"/><path d="M-8 -9 Q0 -6 8 -9" stroke="#3a6ac8" stroke-width="1.2" fill="none"/></g>`;
   const feve = (x, y) => `<g transform="translate(${x} ${y})"><ellipse rx="9" ry="2.6" fill="#f4f1ea" stroke="#d8d0c0" stroke-width=".6"/><g transform="translate(0 -3.5)"><circle r="3.4" fill="#fbfaf6" stroke="#c9b48a" stroke-width=".5"/>${[0, 1, 2, 3, 4, 5, 6, 7].map(k => `<path d="M${(Math.cos(k * .785) * 3.6).toFixed(1)} ${(Math.sin(k * .785) * 3.6).toFixed(1)} L${(Math.cos(k * .785) * 5.4).toFixed(1)} ${(Math.sin(k * .785) * 5.4).toFixed(1)}" stroke="${GOLD}" stroke-width="1.3"/>`).join("")}<circle cx="-1" cy="-.6" r=".55" fill="#3a6ac8"/><circle cx="1.2" cy="-.6" r=".55" fill="#3a6ac8"/><path d="M-1.3 1 q1.3 1 2.6 0" stroke="#c43a2a" stroke-width=".5" fill="none"/></g></g>`;
-  const sleepingCat = (x, y) => `<g transform="translate(${x} ${y})"><ellipse rx="30" ry="13" fill="#29272b"/><circle cx="24" cy="-4" r="10" fill="#29272b"/><path d="M18 -12 l3 -8 l4 7 Z M27 -12 l4 -7 l2 8 Z" fill="#29272b"/><path d="M-28 4 q-14 2 -10 -10" stroke="#29272b" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M20 -4 q2 1.5 4 0 M27 -4 q2 1.5 4 0" stroke="#6a6670" stroke-width="1" fill="none"/></g>`;
+  // le chat du salon, endormi (pantin articulé de la page)
+  const sleepingCat = (x, y) => chatHote(x, y, x - 140, x + 140, true);
   // les trois Rois mages, qui avancent vers la crèche jusqu'au 6 janvier
   const mage = (x, y, robe, skin, gift) => `<g transform="translate(${x} ${y})"><path d="M-4.5 0 L-3 -15 L3 -15 L4.5 0 Z" fill="${robe}"/><path d="M-3 -15 L-4 -9 M3 -15 L4 -9" stroke="rgba(0,0,0,.25)" stroke-width="1"/><circle cy="-18" r="3" fill="${skin}"/><path d="M-3 -20.5 L-3 -24 L-1.5 -22 L0 -24.5 L1.5 -22 L3 -24 L3 -20.5 Z" fill="${GOLD}"/><rect x="2.5" y="-11" width="4" height="3.4" rx=".6" fill="${gift}"/></g>`;
 
@@ -14098,7 +14678,7 @@ const FETE_RESUMES = {
       if (st === "partage") o += `<g transform="translate(1612 646) rotate(-4)"><rect x="-28" y="-5" width="56" height="10" rx="1.5" fill="#fbf8f0" stroke="#d8d0c0" stroke-width=".5"/><text y="2.4" text-anchor="middle" font-size="6.2" fill="#8a3a2a" font-style="italic">Qui aura la fève ?</text></g>`;
       if (st === "entamee" || st === "fin") {
         o += feve(1612, 636) + `<g transform="translate(1610 650) rotate(-3)"><rect x="-26" y="-5" width="52" height="10" rx="1.5" fill="#fbf8f0" stroke="#d8d0c0" stroke-width=".5"/><text y="2.4" text-anchor="middle" font-size="6.2" fill="#8a3a2a" font-style="italic">${k ? "Fève : " + c.esc(k.slice(0, 10)) + " ♛" : "La fève ! ♛"}</text></g>`;
-        const at = cat || [1790, 704];
+        const at = cat || [1790, 707];
         if (!cat) o += sleepingCat(at[0], at[1]);
         o += crown(at[0] + 25, at[1] - 12, .62, 14, st === "fin");
       }
@@ -15383,7 +15963,7 @@ FETES2D["saison:halloween"] = (() => {
   const year = (c) => c.m === 12 ? c.y + 1 : c.y;
   const GOLD = "#e8c15a", SILVER = "#d9dbe6", NIGHT = "#23233a";
   const CONF = ["#e8c15a", "#d9dbe6", "#ff6fa8", "#5ac8fa", "#7be07b", "#ffd36a", "#c77dff"];
-  const catAt = () => { try { const L = lifeDay(); return L.cat === "sofa" ? [1140, 566] : L.cat === "rug" ? [1790, 704] : null; } catch (_) { return null; } };
+  const catAt = () => { try { const L = lifeDay(); return L.cat === "sofa" ? [1140, 593] : L.cat === "rug" ? [1790, 707] : null; } catch (_) { return null; } };
   const names = (c) => (c.profiles || []).slice(0, 4);
   const list = (n) => n.length <= 1 ? (n[0] || "") : n.slice(0, -1).join(", ") + " et " + n[n.length - 1];
 
@@ -15410,7 +15990,8 @@ FETES2D["saison:halloween"] = (() => {
     return o; };
   // serpentin qui ondule (de a vers b)
   const streamer = (x0, y0, x1, y1, c, waves = 4, amp = 6) => { let d = `M${x0} ${y0}`; for (let k = 1; k <= waves * 2; k++) { const t = k / (waves * 2), x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, px = (k % 2 ? 1 : -1) * amp; d += ` Q${(x0 + (x1 - x0) * (t - .5 / (waves * 2)) + px).toFixed(1)} ${(y0 + (y1 - y0) * (t - .5 / (waves * 2)) - px * .4).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`; } return `<path d="${d}" stroke="${c}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`; };
-  const sleepingCat = (x, y) => `<g transform="translate(${x} ${y})"><ellipse rx="30" ry="13" fill="#29272b"/><circle cx="24" cy="-4" r="10" fill="#29272b"/><path d="M18 -12 l3 -8 l4 7 Z M27 -12 l4 -7 l2 8 Z" fill="#29272b"/><path d="M-28 4 q-14 2 -10 -10" stroke="#29272b" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M20 -4 q2 1.5 4 0 M27 -4 q2 1.5 4 0" stroke="#6a6670" stroke-width="1" fill="none"/></g>`;
+  // le chat du salon, endormi (pantin articulé de la page)
+  const sleepingCat = (x, y) => chatHote(x, y, x - 140, x + 140, true);
 
   /* ---- le compte à rebours sur la télé (la dalle est un élément HTML : on l'habille quand elle est éteinte) ---- */
   const tvTick = () => {
@@ -15522,7 +16103,7 @@ FETES2D["saison:halloween"] = (() => {
         o += `<g transform="translate(1912 700)"><path d="M-4 0 L4 0 L3 -9 L-3 -9 Z" fill="#d9b483"/><ellipse cy="-9" rx="4.5" ry="2" fill="#c49a62"/></g>${horn(620, 708, -12, GOLD, true)}`;
         // le chat dort, un chapeau pointu sur la tête
         // (à Noël, le chat du logiciel porte déjà son bonnet : on lui drape plutôt des serpentins sur le dos)
-        const at = cat || [1790, 704];
+        const at = cat || [1790, 707];
         if (!cat) o += sleepingCat(at[0], at[1]);
         if (!cat || c.season !== "Noël") o += hat(at[0] + 26, at[1] - 11, .62, 22, GOLD, NIGHT);
         else o += `${streamer(at[0] - 26, at[1] - 4, at[0] + 10, at[1] - 12, "#ff6fa8", 3, 3)}${streamer(at[0] - 18, at[1] + 4, at[0] + 4, at[1] - 10, GOLD, 2, 3)}${confetti(8, at[0] - 22, at[0] + 14, at[1] - 10, at[1] + 2, 41)}`;
@@ -15683,12 +16264,13 @@ FETES2D["saison:halloween"] = (() => {
   const R = (k) => { const x = Math.sin(k * 21.93 + 7.13) * 43758.5453; return x - Math.floor(x); };
   const stage = (c) => c.h < 10 ? "atelier" : c.h < 20 ? "partout" : "soir";
   const COLS = ["#ff9a3c", "#4da3ff", "#ffd36a", "#57d38c", "#ff7ad9", "#a98bff"];
-  const catAt = () => { try { const L = lifeDay(); return L.cat === "sofa" ? [1140, 566] : L.cat === "rug" ? [1790, 704] : null; } catch (_) { return null; } };
+  const catAt = () => { try { const L = lifeDay(); return L.cat === "sofa" ? [1140, 593] : L.cat === "rug" ? [1790, 707] : null; } catch (_) { return null; } };
   const prank = (c) => { const n = (c.profiles || []).filter(Boolean).map(String); return n.length ? n[(c.y + 3) % n.length] : ""; };
 
   // un poisson en papier découpé (bords en zigzag), avec un morceau de scotch
   const fish = (x, y, s, rot, col, tape = true, txt = "") => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><path d="M-16 0 Q-6 -11 8 -7 L10 -9 L12 -5 L14 -3 L16 0 L14 3 L12 5 L10 9 L8 7 Q-6 11 -16 0 Z" fill="${col}"/><path d="M-16 0 L-26 -9 L-23 -3 L-27 0 L-23 3 L-26 9 Z" fill="${col}"/><path d="M-16 0 Q-6 -11 8 -7 Q2 -3 -4 -3" fill="rgba(255,255,255,.22)"/><path d="M-3 -6 Q-1 0 -3 6 M2 -6 Q4 0 2 6" stroke="rgba(0,0,0,.25)" stroke-width="1" fill="none"/><circle cx="8" cy="-1.5" r="2.2" fill="#fff"/><circle cx="8.6" cy="-1.5" r="1.1" fill="#1a1a1a"/><path d="M13 2 q-2 1.5 -4 1" stroke="#1a1a1a" stroke-width=".8" fill="none"/>${txt ? `<text x="-4" y="4.6" text-anchor="middle" font-size="5" font-weight="700" fill="#2a2a2a">${txt}</text>` : ""}${tape ? `<rect x="-5" y="-13" width="9" height="6" fill="rgba(255,255,240,.55)" stroke="rgba(255,255,255,.6)" stroke-width=".4" transform="rotate(-18 0 -10)"/>` : ""}</g>`;
-  const sleepingCat = (x, y) => `<g transform="translate(${x} ${y})"><ellipse rx="30" ry="13" fill="#29272b"/><circle cx="24" cy="-4" r="10" fill="#29272b"/><path d="M18 -12 l3 -8 l4 7 Z M27 -12 l4 -7 l2 8 Z" fill="#29272b"/><path d="M-28 4 q-14 2 -10 -10" stroke="#29272b" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M20 -4 q2 1.5 4 0 M27 -4 q2 1.5 4 0" stroke="#6a6670" stroke-width="1" fill="none"/></g>`;
+  // le chat du salon, endormi (pantin articulé de la page)
+  const sleepingCat = (x, y) => chatHote(x, y, x - 140, x + 140, true);
   const scissors = (x, y, rot) => `<g transform="translate(${x} ${y}) rotate(${rot})"><path d="M0 0 L22 -4 M0 0 L22 4" stroke="#c9ccd6" stroke-width="2.6" stroke-linecap="round"/><circle cx="-6" cy="-4" r="4" fill="none" stroke="#e04a3a" stroke-width="2.4"/><circle cx="-6" cy="4" r="4" fill="none" stroke="#e04a3a" stroke-width="2.4"/></g>`;
   const tape = (x, y) => `<g transform="translate(${x} ${y})"><path d="M-12 0 L-10 -10 L12 -10 L14 0 Z" fill="#4a4a52"/><circle cx="0" cy="-10" r="7" fill="#e8e2d0"/><circle cx="0" cy="-10" r="3" fill="#4a4a52"/><path d="M7 -10 L14 -5" stroke="rgba(255,255,240,.7)" stroke-width="2"/></g>`;
   const sheet = (x, y, w, h, rot, col, cut) => `<g transform="translate(${x} ${y}) rotate(${rot})"><path d="M${-w / 2} ${-h / 2} h${w} v${h} h${-w} Z" fill="${col}"/>${cut ? `<path d="M${-w / 2 + 6} ${-h / 2 + 4} q8 -4 14 0 l4 -3 l0 6 l-4 -3 q-6 4 -14 0" fill="rgba(0,0,0,.25)"/>` : ""}</g>`;
@@ -15783,7 +16365,7 @@ FETES2D["saison:halloween"] = (() => {
         o += `<g transform="translate(1592 640) rotate(-5)"><rect x="-24" y="-8" width="48" height="16" rx="1.2" fill="#fbf8f0" stroke="#d8d0c0" stroke-width=".5"/><text y="-1" text-anchor="middle" font-size="5" font-style="italic" fill="#3a5a8a">Regarde dans</text><text y="5" text-anchor="middle" font-size="5" font-style="italic" fill="#3a5a8a">ton dos ! ><(((°></text></g>`;
       }
       // et sur le dos du chat (il ne s'est rendu compte de rien)
-      if (st !== "atelier") { const at = cat || [1790, 704]; if (!cat) o += sleepingCat(at[0], at[1]); o += fish(at[0] - 4, at[1] - 12, .85, -8, COLS[0], true); }
+      if (st !== "atelier") { const at = cat || [1790, 707]; if (!cat) o += sleepingCat(at[0], at[1]); o += fish(at[0] - 4, at[1] - 12, .85, -8, COLS[0], true); }
       return o;
     },
   };
@@ -16022,7 +16604,7 @@ FETES2D["saison:halloween"] = (() => {
   const R = (k) => { const x = Math.sin(k * 33.71 + 2.77) * 43758.5453; return x - Math.floor(x); };
   const stage = (c) => c.h < 12 ? "matin" : c.h < 18 ? "jour" : "soir";
   const RED = "#c4122f", RED2 = "#e8334f", PINK = "#ff8fb1", PINK2 = "#ffc1d3";
-  const catAt = () => { try { const L = lifeDay(); return L.cat === "sofa" ? [1140, 566] : L.cat === "rug" ? [1790, 704] : null; } catch (_) { return null; } };
+  const catAt = () => { try { const L = lifeDay(); return L.cat === "sofa" ? [1140, 593] : L.cat === "rug" ? [1790, 707] : null; } catch (_) { return null; } };
   const pair = (c) => { const n = (c.profiles || []).filter(Boolean).map(String); return n.length >= 2 ? [n[1], n[0]] : n.length === 1 ? ["", n[0]] : ["", ""]; };
 
   const heart = (x, y, s, col, extra = "") => `<path d="M${x} ${y + s * .9} C${x - s * 1.4} ${y - s * .1} ${x - s * .8} ${y - s * 1.1} ${x} ${y - s * .35} C${x + s * .8} ${y - s * 1.1} ${x + s * 1.4} ${y - s * .1} ${x} ${y + s * .9} Z" fill="${col}" ${extra}/>`;
@@ -16125,7 +16707,7 @@ FETES2D["saison:halloween"] = (() => {
      le soir le parapluie ouvert et la grille de loto. Et le chat noir, bien sûr. ===== */
   const R = (k) => { const x = Math.sin(k * 17.17 + 3.3) * 43758.5453; return x - Math.floor(x); };
   const stage = (c) => c.h < 12 ? "matin" : c.h < 19 ? "jour" : "soir";
-  const catAt = () => { try { const L = lifeDay(); return L.cat === "sofa" ? [1140, 566] : L.cat === "rug" ? [1790, 704] : null; } catch (_) { return null; } };
+  const catAt = () => { try { const L = lifeDay(); return L.cat === "sofa" ? [1140, 593] : L.cat === "rug" ? [1790, 707] : null; } catch (_) { return null; } };
   const names = (c) => (c.profiles || []).filter(Boolean).map(String);
 
   const ladder = (x0, y0, x1, y1) => { // échelle appuyée contre le mur (du pied x0,y0 au sommet x1,y1)
@@ -16447,7 +17029,10 @@ FETES2D["saison:halloween"] = (() => {
     else if (k === "lamp") { salon.lamp = !salon.lamp; $("salon").classList.toggle("lamp-on", salon.lamp); playRoom("switch"); }
     else if (k === "console") consoleBoot();
     else if (k === "sofa" || k === "couch") openNight();
-    else if (k === "cat2d") { playRoom("purr"); toast(["Il ronronne sans ouvrir les yeux.", "Il s'étire, puis se rendort.", "Une oreille bouge. C'est tout."][Math.floor(Math.random() * 3)]); }
+    else if (k === "cat2d") {
+      const b = chatSalon, dort = !b || b.etat === "dodo" || b.etat === "ronron"; if (b) b.clic();
+      playRoom("purr"); toast((dort ? ["Il ronronne sans ouvrir les yeux.", "Il s'étire, puis se rendort.", "Une oreille bouge. C'est tout."] : ["Il ronronne et se frotte contre ta main.", "Il ferme les yeux de plaisir.", "Il lève le menton : encore !"])[Math.floor(Math.random() * 3)]);
+    }
     else if (k === "quiz") openQuiz();
     else if (k === "cal") openCal();
     else if (k === "turntable") { if (music.on) stopMusic(); else { const a = lastAlbum(); if (a) playAlbum(a, music.now?.album === a ? music.now.i : 0); } }
@@ -16591,13 +17176,16 @@ FETES2D["saison:halloween"] = (() => {
     else if (name === "disco") disco();
   }
   function catWalk(black) {
-    const dir = Math.random() < .5 ? 1 : -1, start = dir > 0 ? salon.camX - 90 : salon.camX + VW + 90, col = black ? "#121214" : "#c27b3e";
-    addFx("cats", `<g transform="translate(${start} 598)"><g class="catwalk" style="--dx:${(VW + 180) * dir}px;animation-duration:15000ms"><g transform="scale(${dir} 1)">
-      <path class="tail" d="M-24 -20 C-40 -26 -42 -46 -32 -52" stroke="${col}" stroke-width="5" fill="none" stroke-linecap="round"/>
-      <rect class="leg l1" x="-18" y="-12" width="5" height="12" rx="2" fill="${col}"/><rect class="leg l2" x="-8" y="-12" width="5" height="12" rx="2" fill="${col}"/><rect class="leg l1" x="10" y="-12" width="5" height="12" rx="2" fill="${col}"/><rect class="leg l2" x="18" y="-12" width="5" height="12" rx="2" fill="${col}"/>
-      <ellipse cx="0" cy="-18" rx="26" ry="11" fill="${col}"/><circle cx="26" cy="-30" r="10" fill="${col}"/><path d="M19 -38 l3 -10 l6 7 Z M29 -39 l5 -9 l2 10 Z" fill="${col}"/>
-      <circle cx="30" cy="-31" r="1.6" fill="${black ? "#ffd84a" : "#1a1a1a"}"/></g></g></g>`, 15400);
+    // le chat du salon traverse la pièce derrière le canapé (le même pantin articulé, un peu pressé)
     playRoom("meow");
+    const L = document.querySelector("#sstage #cats"); let mode = "normales"; try { mode = window.rbbAnimations.mode(); } catch (_) {}
+    if (!L || !window.RbbPantins || mode === "coupees") return;
+    const dir = Math.random() < .5 ? 1 : -1, start = dir > 0 ? salon.camX - 90 : salon.camX + VW + 90, fin = start + (VW + 180) * dir;
+    const g = document.createElementNS(SVGNS, "g"); L.appendChild(g);
+    let b = null; const finir = () => { if (b) RbbPantins.retirer(b); b = null; g.remove(); };
+    b = RbbPantins.creer(g, "chat", { x: start, y: 598, dir, pal: black ? CHAT_NOIR : null, surfaces: [{ nom: "sol", x0: -1e4, x1: 1e4, y: 598 }] });
+    b.file([{ va: fin, v: 66 }, { fin: finir }]);
+    setTimeout(finir, 60000);
   }
   function disco() {
     const s = $("salon"); if (!s) return;
@@ -21024,6 +21612,7 @@ FETES2D["saison:halloween"] = (() => {
       } catch (e) { el.querySelector(".book").innerHTML = `<p class="rdload">Ce livre n'a pas pu être ouvert (${esc(e.message || "format inconnu")}).</p>`; } })(); })(readerOpen);
 
 /*<EXT ext1>*//*</EXT ext1>*/
+/*<EXT ext9>*//*</EXT ext9>*/
   /* ================= v110 : bibliothèque vide par défaut, dossier Rembobine sur Android, sources réseau, émulateur intégré ================= */
   {
     // le mode démonstration (désactivé par défaut) : dans Paramètres › Système

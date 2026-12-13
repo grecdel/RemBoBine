@@ -3,7 +3,7 @@
      le soir le parapluie ouvert et la grille de loto. Et le chat noir, bien sûr. ===== */
   const R = (k) => { const x = Math.sin(k * 17.17 + 3.3) * 43758.5453; return x - Math.floor(x); };
   const stage = (c) => c.h < 12 ? "matin" : c.h < 19 ? "jour" : "soir";
-  const catAt = () => { try { const L = lifeDay(); return L.cat === "sofa" ? [1140, 566] : L.cat === "rug" ? [1790, 704] : null; } catch (_) { return null; } };
+  const catAt = () => { try { const L = lifeDay(); return L.cat === "sofa" ? [1140, 593] : L.cat === "rug" ? [1790, 707] : null; } catch (_) { return null; } };
   const names = (c) => (c.profiles || []).filter(Boolean).map(String);
 
   const ladder = (x0, y0, x1, y1) => { // échelle appuyée contre le mur (du pied x0,y0 au sommet x1,y1)
