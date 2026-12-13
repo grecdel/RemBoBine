@@ -391,6 +391,7 @@ function createServer(opt = {}) {
   const MP = createModuleProgres({ dataDir: S.data, emit });
   // « Signaler un problème » : rapports de la maison, rangés ici (voir signalements.js) ; envoi automatique facultatif
   const SG = createSignalements({ dataDir: S.data, emit, log, version: () => S.version, build: () => S.build, githubApi: opt.githubApi, fetch: opt.fetch,
+    relais: () => (opt.relais !== undefined ? opt.relais : (S.build && S.build.relais) || ""),
     journal: (n) => S.log.slice(-n).map((l) => `${new Date(l.t).toISOString()} ${l.level} ${l.msg}`) });
   S.signalements = SG;
   const MA = createMaison({ S, emit, log, playOnTv, rescan, saveCfg, opt: { usbBases: opt.usbBases, usbPoll: opt.usbPoll, discProbe: opt.discProbe, discPoll: opt.discPoll, discDevice: opt.discDevice, discCheckMs: opt.discCheckMs, mpv: opt.mpv, retroarch: opt.retroarch, lookup: opt.lookup } });

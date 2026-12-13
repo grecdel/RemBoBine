@@ -415,6 +415,10 @@
   #sgDlg .sg-det { margin: 8px 0; font-size: .9rem; color: var(--muted, #b9b3aa); } #sgDlg .sg-det ul { margin: 6px 0 0 18px; padding: 0; }
   #sgDlg .sg-msg { min-height: 1.2em; margin: 6px 0; color: var(--accent, #ff4a3d); }
   #sgDlg .sg-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; } #sgDlg .sg-btns .btn { min-height: 44px; }
+  #sgDlg .sg-btns[hidden] { display: none; }
+  #sgDlg .sg-accord { border: 1px solid var(--line, #2c2d38); border-radius: 10px; padding: 12px 14px; margin: 10px 0 4px; background: #ffffff08; }
+  #sgDlg .sg-accord h3 { margin: 0 0 6px; font-size: 1.05rem; } #sgDlg .sg-accord p { margin: 6px 0; font-size: .92rem; }
+  #sgDlg .sg-accord ul { margin: 4px 0 8px 18px; padding: 0; font-size: .92rem; } #sgDlg .sg-accord li { margin: 2px 0; }
   .snav .ssignal { margin-top: 18px; border-top: 1px solid #ffffff1f; padding-top: 12px; }
   .snav .ssignal + .squit { margin-top: 4px; border-top: 0; padding-top: 0; }
   #sgBox .sg-it { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 8px 0; }
@@ -424,6 +428,7 @@
   #sgBox .sg-sel { display: inline-flex; gap: 6px; align-items: center; } #sgBox .sg-lien { display: inline-block; margin: 2px 0 6px; }
   #sgBox .sg-img { max-width: 100%; border-radius: 6px; margin: 8px 0; } #sgBox .sg-pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; max-height: 360px; overflow: auto; background: #0003; padding: 8px; border-radius: 6px; }
   #sgBox .sg-ok, #sgBox .sg-msg { color: var(--accent); } #sgBox .sg-aide-gh ol { padding-left: 20px; } #sgBox .sg-aide-gh li { margin: 6px 0; }
+  #sgBox .sg-avance { margin: 14px 0 4px; } #sgBox .sg-avance > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
   #sgBox .gxin { width: 100%; max-width: 340px; box-sizing: border-box; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 7px 10px; }
   #rcRoot button { font-family: inherit; cursor: pointer; }
   .rc-in { position: relative; height: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; }
@@ -18501,8 +18506,60 @@ FETES2D["saison:halloween"] = (() => {
   // (/api/signalements) ; sans serveur, gardé sur cet appareil et envoyé plus tard. Après un plantage (module, page),
   // « Envoyer le rapport ? » au démarrage suivant. Paramètres → Mes signalements : liste, états, copier, télécharger,
   // et l'envoi automatique facultatif vers un dépôt GitHub de l'utilisateur (sa clé reste sur le serveur).
+  // Envoi aux développeurs : si la fabrication a donné l'adresse du relais des signalements (outils/relais-signalements),
+  // on demande UNE fois sur chaque appareil, au premier envoi, si les signalements peuvent partir aux développeurs
+  // (rbbRelaisAccord = "oui"/"non", modifiable dans Mes signalements). Avec un serveur de la maison, c'est lui qui les
+  // envoie au relais ; sans serveur, l'appli Android les envoie elle-même (gamebox.relais), nettoyés d'abord (NETTOYAGE).
   const SG = { log: [], attente: [], liste: null, gh: null, ouvert: false, voir: null, msg: "", ghMsg: "", journalModule: [] };
-  const SG_ATT = "rbbSignalAttente", SG_JP = "rbbJournalPage", SG_SESS = "rbbSessionPage", SG_PL = "rbbPlantageVu";
+  const SG_ATT = "rbbSignalAttente", SG_JP = "rbbJournalPage", SG_SESS = "rbbSessionPage", SG_PL = "rbbPlantageVu", SG_ACC = "rbbRelaisAccord", SG_MIENS = "rbbSignalMiens";
+  /*<NETTOYAGE>*/
+  // Ce qui ne doit jamais partir d'un signalement : clés, jetons, mots de passe, e-mails, noms d'utilisateur dans les
+  // chemins, adresses publiques. (Même bloc dans web/index.html, app/serveur/signalements.js et le relais :
+  // app/serveur/test_relais.js vérifie qu'ils sont identiques.)
+  const NET_CLES = /nom|name|anniv|mail|pin|pass|tok|key|secret|cle|addr|url|user|path|dir|folder|chemin|card|roms|ip/i;
+  const NET_MOTIFS = [
+    [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, "[clé privée retirée]"],
+    [/\b(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{8,}/g, "[jeton retiré]"],
+    [/\b(?:sk|pk|rk)[-_](?:live|test|ant|proj)?[-_]?[A-Za-z0-9_-]{16,}/g, "[clé retirée]"],
+    [/\bAKIA[0-9A-Z]{16}\b/g, "[clé retirée]"],
+    [/\bxox[abprs]-[A-Za-z0-9-]{10,}/g, "[jeton retiré]"],
+    [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, "[jeton retiré]"],
+    [/\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+\/=-]{8,}/gi, "$1 [retiré]"],
+    [/([?&;](?:tok|lk|token|access_token|key|api_key|apikey|cle|code|pin|pass|password|mdp|sig|signature|secret|auth)=)[^&\s"'<>]+/gi, "$1[retiré]"],
+    [/((?:password|passwd|mot de passe|mdp|secret|token|jeton|api[_-]?key)\s*[:=]\s*)["']?[^\s"',;]{4,}/gi, "$1[retiré]"],
+    [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[e-mail retiré]"],
+    [/(\/(?:home|Users|var\/home)\/)[^\/\s"'<>]+/g, "$1…"],
+    [/([A-Za-z]:\\(?:Users|Documents and Settings)\\)[^\\\s"'<>]+/gi, "$1…"],
+    [/\b[0-9a-fA-F]{32,}\b/g, "[empreinte retirée]"]
+  ];
+  function netIp(m, a, b, c) {
+    a = +a; b = +b;
+    const privee = a === 10 || a === 127 || a === 0 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127);
+    return privee || a > 255 || b > 255 || +c > 255 ? m : a + "." + b + ".x.x";
+  }
+  function nettoyer(s) {
+    let x = String(s == null ? "" : s);
+    for (const [re, par] of NET_MOTIFS) x = x.replace(re, par);
+    return x.replace(/\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b/g, netIp);
+  }
+  // un petit objet « clé → valeur » : clés personnelles retirées, textes nettoyés et tronqués, profondeur limitée
+  function nettoyerObjet(o, prof) {
+    prof = prof || 0;
+    if (o == null) return null;
+    if (typeof o === "number") return Number.isFinite(o) ? o : null;
+    if (typeof o === "boolean") return o;
+    if (typeof o === "string") return nettoyer(o.slice(0, 2000));
+    if (prof > 3) return null;
+    if (Array.isArray(o)) return o.slice(0, 60).map((v) => nettoyerObjet(v, prof + 1));
+    if (typeof o === "object") {
+      const r = {};
+      for (const k of Object.keys(o).slice(0, 80)) if (!NET_CLES.test(k)) r[nettoyer(k.slice(0, 60))] = nettoyerObjet(o[k], prof + 1);
+      return r;
+    }
+    return null;
+  }
+  /*</NETTOYAGE>*/
+  const sgId = () => Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
   const sgLs = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (_) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } } };
   // journal de la page : erreurs et avertissements (120 lignes, les 40 dernières gardées pour le démarrage suivant)
   (function sgJournal() {
@@ -18559,13 +18616,39 @@ FETES2D["saison:halloween"] = (() => {
 
   // ---- envoi au serveur, sinon gardé sur cet appareil
   async function sgServeur() { try { if (!GBX.base) await gbxFind(); } catch (_) {} return !!(GBX.base && GBX.info && (GBX.info.paired || GBX.local)); }
-  async function sgPoster(p) { const r = await gbx("/api/signalements", p, 30000); if (!r || !r.ok) throw new Error((r && r.err) || "refusé"); return r; }
+  async function sgPoster(p) {
+    const r = await gbx("/api/signalements", p, 30000); if (!r || !r.ok) throw new Error((r && r.err) || "refusé");
+    if (r.id) { const m = sgLs.get(SG_MIENS, []); m.push(r.id); sgLs.set(SG_MIENS, m.slice(-60)); }   // pour changer d'avis plus tard (envoi aux développeurs)
+    return r;
+  }
+  // ---- envoi aux développeurs (relais) : appareil seul (appli Android sans serveur de la maison)
+  const sgRelaisAppareil = () => { try { return !!(window.gamebox && window.gamebox.relais && window.gamebox.relais.dispo()); } catch (_) { return false; } };
+  // où partira un envoi aux développeurs : "serveur" (le serveur de la maison a un relais et pas de clé GitHub perso active),
+  // "appareil" (pas de serveur, l'appli en a un), "" (pas de relais : comme avant)
+  async function sgRelaisDispo() {
+    if (await sgServeur()) { try { const g = await gbx("/api/signalements/github"); SG.gh = g; return g && g.relais && !g.actif ? "serveur" : ""; } catch (_) { return ""; } }
+    return sgRelaisAppareil() ? "appareil" : "";
+  }
+  function sgPourRelais(p) {
+    const c = p.contexte || {}, ctx = {};
+    for (const k of ["appareil", "source", "version", "plateforme", "navigateur", "ecran", "memoire", "epoque", "onglet", "langue", "serveur", "reglages"]) if (c[k] != null) ctx[k] = k === "reglages" ? nettoyerObjet(c[k], 1) : nettoyer(String(c[k]).slice(0, 240));
+    const J = p.journaux || {}, L = (a) => (Array.isArray(a) ? a : []).slice(-80).map((l) => nettoyer(String(l).slice(0, 400)));
+    const cap = typeof p.capture === "string" && p.capture.length <= 1390000 ? p.capture : "";
+    return { id: p.id || sgId(), t: p.t, phrase: nettoyer(String(p.phrase || "").slice(0, 300)), source: p.source, contexte: ctx, journaux: { page: L(J.page), module: L(J.module) },
+      plantage: p.plantage ? nettoyer(String(p.plantage).slice(-20000)) : "", capture: cap };
+  }
+  async function sgRelaisPoster(p) { try { return (await window.gamebox.relais.envoyer(sgPourRelais(p))) || { ok: false, status: 0 }; } catch (_) { return { ok: false, status: 0 }; } }
   function sgGarder(p) {
     const a = sgLs.get(SG_ATT, []); a.push(p); while (a.length > 8) a.shift();
     if (!sgLs.set(SG_ATT, a)) { a.forEach((x) => { x.capture = ""; }); while (a.length && !sgLs.set(SG_ATT, a)) a.shift(); }
   }
   async function sgEnvoyer(p) {
-    if (await sgServeur()) { try { await sgPoster(p); return "serveur"; } catch (e) { if (/trop gros|illisible|phrase/i.test(e.message)) throw e; } }
+    if (!p.id) p.id = sgId();
+    if (await sgServeur()) { try { await sgPoster(p); return p.envoiDev ? "serveurDev" : "serveur"; } catch (e) { if (/trop gros|illisible|phrase/i.test(e.message)) throw e; } }
+    else if (p.envoiDev && sgRelaisAppareil()) {
+      const r = await sgRelaisPoster(p); if (r.ok) return "dev";
+      if (r.status === 400 || r.status === 413 || r.status === 415) p.relaisRefus = true;   // refusé tel quel : il attendra le serveur de la maison
+    }
     sgGarder(p); return "ici";
   }
   let sgVidage = false;
@@ -18576,15 +18659,28 @@ FETES2D["saison:halloween"] = (() => {
       try {
         if (window.gamebox && window.gamebox.rapports) {
           const r = await window.gamebox.rapports(), vus = [];
-          for (const x of (r && r.attente) || []) { try { const p = JSON.parse(x.data); if (p && typeof p === "object") { p.source = "module"; if (!p.contexte) p.contexte = {}; p.contexte.appareil = p.contexte.appareil || sgAppli(); await sgEnvoyer(p); } } catch (_) {} vus.push(x.nom); }
+          for (const x of (r && r.attente) || []) { try { const p = JSON.parse(x.data); if (p && typeof p === "object") { p.source = "module"; p.envoiDev = sgLs.get(SG_ACC, "") === "oui"; if (!p.contexte) p.contexte = {}; p.contexte.appareil = p.contexte.appareil || sgAppli(); await sgEnvoyer(p); } } catch (_) {} vus.push(x.nom); }
           if (vus.length) await window.gamebox.rapportsVus(vus);
         }
       } catch (_) {}
-      const a = sgLs.get(SG_ATT, []); if (!a.length || !(await sgServeur())) return;
-      const reste = [];
-      for (const p of a) { try { await sgPoster(p); } catch (_) { reste.push(p); } }
+      const a = sgLs.get(SG_ATT, []); if (!a.length) return;
+      const srv = await sgServeur(), dev = !srv && sgRelaisAppareil();
+      if (!srv && !dev) return;
+      const reste = []; let nSrv = 0, nDev = 0;
+      for (let i = 0; i < a.length; i++) {
+        const p = a[i];
+        if (srv) { try { await sgPoster(p); nSrv++; } catch (_) { reste.push(p); } continue; }
+        if (!p.envoiDev || p.relaisRefus) { reste.push(p); continue; }
+        const r = await sgRelaisPoster(p);
+        if (r.ok) { nDev++; continue; }
+        if (r.status === 400 || r.status === 413 || r.status === 415) p.relaisRefus = true;
+        reste.push(p);
+        if (!r.status || r.status === 429 || r.status >= 500) { reste.push(...a.slice(i + 1)); break; }   // pas d'internet ou relais occupé : plus tard
+      }
       sgLs.set(SG_ATT, reste);
-      if (a.length > reste.length) { toast(`${a.length - reste.length} signalement(s) envoyé(s) au serveur de la maison.`); if (state.stab === "signal" && !$("sscrim").hidden) sgCharger(); }
+      if (nSrv) toast(`${nSrv} signalement(s) envoyé(s) au serveur de la maison.`);
+      if (nDev) toast(`${nDev} signalement(s) envoyé(s) aux développeurs.`);
+      if ((nSrv || nDev) && state.stab === "signal" && !$("sscrim").hidden) sgCharger();
     } finally { sgVidage = false; }
   }
   setTimeout(() => { sgVider().catch(() => {}); sgPlantages().catch(() => {}); }, 8000);
@@ -18634,27 +18730,62 @@ FETES2D["saison:halloween"] = (() => {
     dlg.hidden = false;
     setTimeout(() => { const t = $("sgPhrase"); if (t) t.focus(); }, 30);
   }
-  function sgFermer() { const d = $("sgDlg"); if (d) { d.hidden = true; d.innerHTML = ""; } SG.ouvert = false; SG.cur = null;
+  // première fois sur cet appareil : peut-on envoyer aux développeurs ? → "oui" | "non" | "" (fenêtre fermée)
+  function sgDemanderAccord() {
+    return new Promise((res) => {
+      const inn = document.querySelector("#sgDlg .sg-in"); if (!inn) return res("");
+      const btns = inn.querySelector(".sg-btns"), box = document.createElement("div");
+      box.className = "sg-accord"; box.setAttribute("role", "group"); box.setAttribute("aria-labelledby", "sgAccT");
+      box.innerHTML = `<h3 id="sgAccT">Envoyer aussi aux développeurs de Rembobine ?</h3>
+        <p>Pour qu'ils puissent corriger le problème, ton signalement peut leur être envoyé. Voici ce qui partirait :</p>
+        <ul><li>la phrase que tu as écrite${SG.cur && SG.cur.capture ? ", et la capture de l'écran si elle reste cochée" : ""}${SG.cur && SG.cur.plantage ? ", et le rapport de plantage" : ""} ;</li>
+          <li>la version de Rembobine, le type d'appareil, la taille de l'écran et la mémoire ;</li>
+          <li>l'époque du salon et les réglages simples (cases cochées, choix) ;</li>
+          <li>les derniers messages techniques des journaux.</li></ul>
+        <p>Jamais : les noms des profils, les adresses, les e-mails, les codes, les clés ni les mots de passe (retirés automatiquement avant l'envoi). Ton adresse internet n'est pas gardée.</p>
+        <p>Où : dans une fiche privée, que seuls les développeurs peuvent lire (sur GitHub), en passant par un petit relais (Cloudflare).</p>
+        <p>Ta réponse est gardée sur cet appareil ; tu peux changer d'avis dans Paramètres → Mes signalements. Sans réponse « oui », rien ne part : le signalement reste à la maison.</p>
+        <div class="sg-btns"><button type="button" class="btn" data-sga="non">Non, garder à la maison</button><button type="button" class="btn primary" data-sga="oui">Oui, envoyer aux développeurs</button></div>`;
+      if (btns) btns.hidden = true;
+      inn.appendChild(box);
+      SG.accordFin = (v) => { SG.accordFin = null; box.remove(); if (btns) btns.hidden = false; res(v); };
+      setTimeout(() => { const b = box.querySelector('[data-sga="oui"]'); if (b) { b.focus(); box.scrollIntoView({ block: "nearest" }); } }, 30);
+    });
+  }
+  function sgFermer() { if (SG.accordFin) SG.accordFin(""); const d = $("sgDlg"); if (d) { d.hidden = true; d.innerHTML = ""; } SG.ouvert = false; SG.cur = null;
     if (SG.plantageAttente) { SG.plantageAttente = false; setTimeout(() => sgPlantages().catch(() => {}), 400); } }
   async function sgValider() {
-    const cur = SG.cur; if (!cur) return;
+    const cur = SG.cur; if (!cur || SG.accordFin) return;
     const phrase = ($("sgPhrase").value || "").trim(), m = $("sgMsg");
     if (!phrase && cur.source !== "plantage") { m.textContent = "Écris d'abord une petite phrase."; $("sgPhrase").focus(); return; }
     const b = document.querySelector('#sgDlg [data-sg="envoyer"]'); if (b) b.disabled = true; m.textContent = "Envoi…";
-    const p = { t: Date.now(), phrase: phrase || (cur.source === "plantage" ? "Rapport de plantage" : ""), source: cur.source, contexte: await sgContexte(cur.source),
+    // envoi aux développeurs : la question n'est posée qu'une fois sur cet appareil (et seulement s'il y a un relais)
+    let acc = sgLs.get(SG_ACC, "");
+    if (acc !== "oui" && acc !== "non" && await sgRelaisDispo()) {
+      m.textContent = ""; acc = await sgDemanderAccord();
+      if (!acc || SG.cur !== cur) return;   // fenêtre fermée entre-temps
+      sgLs.set(SG_ACC, acc); m.textContent = "Envoi…";
+    }
+    const p = { id: sgId(), envoiDev: acc === "oui", t: Date.now(), phrase: phrase || (cur.source === "plantage" ? "Rapport de plantage" : ""), source: cur.source, contexte: await sgContexte(cur.source),
       journaux: { page: SG.log.slice(-60), module: cur.journalModule || await sgJournalModule() }, plantage: cur.plantage || "",
       capture: cur.capture && $("sgAvecCap") && $("sgAvecCap").checked ? cur.capture : "" };
     try {
       const ou = await sgEnvoyer(p);
       if (cur.plantageT) sgLs.set(SG_PL, cur.plantageT);
       sgFermer();
-      toast(ou === "serveur" ? "Merci ! Le signalement est rangé sur le serveur de la maison (Paramètres → Mes signalements)." : "Merci ! Pas de serveur de la maison pour l'instant : le signalement est gardé ici et partira tout seul plus tard.");
+      toast(ou === "dev" ? "Merci ! Le signalement est parti aux développeurs."
+        : ou === "serveurDev" ? "Merci ! Le signalement est rangé sur le serveur de la maison et part aux développeurs (Paramètres → Mes signalements)."
+        : ou === "serveur" ? "Merci ! Le signalement est rangé sur le serveur de la maison (Paramètres → Mes signalements)."
+        : p.envoiDev && sgRelaisAppareil() ? "Merci ! Pas de réseau pour l'instant : le signalement est gardé ici et partira tout seul aux développeurs plus tard."
+        : "Merci ! Pas de serveur de la maison pour l'instant : le signalement est gardé ici et partira tout seul plus tard.");
       if (state.stab === "signal" && !$("sscrim").hidden) sgCharger();
     } catch (e) { m.textContent = "Envoi impossible : " + e.message; if (b) b.disabled = false; }
   }
   document.addEventListener("click", (e) => {
     const o = e.target.closest && e.target.closest("[data-sg-ouvrir]");
     if (o) { e.preventDefault(); e.stopPropagation(); const src = o.dataset.sgOuvrir === "telecommande" ? "telecommande" : "page"; sgOuvrir({ source: src, cacher: src === "page" ? [$("sscrim")] : [] }); return; }
+    const ac = e.target.closest && e.target.closest("#sgDlg [data-sga]");
+    if (ac) { e.preventDefault(); e.stopPropagation(); if (SG.accordFin) SG.accordFin(ac.dataset.sga === "oui" ? "oui" : "non"); return; }
     const a = e.target.closest && e.target.closest("#sgDlg [data-sg]"); if (!a) return;
     e.preventDefault(); e.stopPropagation();
     if (a.dataset.sg === "fermer") sgFermer();
@@ -18679,7 +18810,7 @@ FETES2D["saison:halloween"] = (() => {
   function sgBoxHtml() {
     const L = SG.liste, att = SG.attente || [], srv = !!(GBX.base && GBX.info);
     const item = (e) => `<div class="sg-it${SG.voir === e.id ? " on" : ""}"><div class="sg-it-h"><span class="sg-badge sg-${e.etat}">${SG_ETAT[e.etat] || e.etat}</span><b>${esc(e.phrase)}</b></div>
-      <small>${esc(new Date(e.t).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }))} · ${esc(e.resume || "")}${e.capture ? " · avec capture" : ""}${e.envoi && e.envoi.ok === false ? ` · envoi automatique : ${esc(e.envoi.erreur || "à refaire")}` : ""}</small>
+      <small>${esc(new Date(e.t).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }))} · ${esc(e.resume || "")}${e.capture ? " · avec capture" : ""}${e.envoi && e.envoi.ok && e.envoi.par === "relais" ? ` · envoyé aux développeurs${e.envoi.ref ? " (" + esc(e.envoi.ref) + ")" : ""}` : e.dev && e.etat === "nouveau" ? " · partira aux développeurs" : ""}${e.envoi && e.envoi.ok === false ? ` · envoi automatique : ${esc(e.envoi.erreur || "à refaire")}` : ""}</small>
       ${e.lien ? `<a class="sg-lien" href="${esc(e.lien)}" target="_blank" rel="noopener">Voir la fiche sur GitHub</a>` : ""}
       <div class="row-btns"><button type="button" class="btn" data-sgl="voir" data-v="${esc(e.id)}">${SG.voir === e.id ? "Masquer" : "Voir"}</button>
         <label class="sg-sel">État <select data-sgl="etat" data-v="${esc(e.id)}">${Object.entries(SG_ETAT).map(([k, l]) => `<option value="${k}"${k === e.etat ? " selected" : ""}>${l}</option>`).join("")}</select></label>
@@ -18690,10 +18821,20 @@ FETES2D["saison:halloween"] = (() => {
         <button type="button" class="btn" data-sgl="archive"${L && L.length ? "" : " disabled"}>Télécharger</button></div>
       <p class="help">« Tout copier » met le texte de tous les signalements dans le presse-papiers (sans les images), prêt à coller dans une conversation. « Télécharger » donne une archive avec les textes et les captures. Raccourci : touche F8.</p>
       ${SG.msg ? `<p class="sg-ok" role="status">${esc(SG.msg)}</p>` : ""}
-      ${att.length ? `<h4 class="fh">Gardés sur cet appareil (${att.length})</h4><p class="help">Pas encore arrivés au serveur de la maison : ils partiront tout seuls dès qu'il répondra.</p>${att.map((p) => `<div class="sg-it"><div class="sg-it-h"><span class="sg-badge sg-attente">En attente</span><b>${esc(p.phrase || "")}</b></div><small>${esc(new Date(p.t).toLocaleString("fr-FR"))}</small></div>`).join("")}<div class="row-btns"><button type="button" class="btn" data-sgl="vider">Envoyer au serveur maintenant</button></div>` : ""}
+      ${sgDevHtml(srv)}
+      ${att.length ? `<h4 class="fh">Gardés sur cet appareil (${att.length})</h4><p class="help">${srv || !sgRelaisAppareil() ? "Pas encore arrivés au serveur de la maison : ils partiront tout seuls dès qu'il répondra." : "Pas encore partis : ils partiront tout seuls dès que le réseau reviendra (aux développeurs si tu l'as accepté, sinon au serveur de la maison quand il y en aura un)."}</p>${att.map((p) => `<div class="sg-it"><div class="sg-it-h"><span class="sg-badge sg-attente">En attente</span><b>${esc(p.phrase || "")}</b></div><small>${esc(new Date(p.t).toLocaleString("fr-FR"))}</small></div>`).join("")}<div class="row-btns"><button type="button" class="btn" data-sgl="vider">${srv || !sgRelaisAppareil() ? "Envoyer au serveur maintenant" : "Envoyer maintenant"}</button></div>` : ""}
       <h4 class="fh">Sur le serveur de la maison</h4>
       ${!srv ? `<p class="help">${esc(SG.err || "Pas de serveur de la maison relié à cet appareil.")}</p>` : L === null ? `<p class="help">Chargement…</p>` : L.length ? L.map(item).join("") : `<p class="help">Aucun signalement pour l'instant.</p>`}
-      ${srv ? sgGhHtml() : ""}`;
+      ${!srv ? "" : SG.gh && SG.gh.relais ? `<details class="sg-avance"${SG.gh.aCle ? " open" : ""}><summary>Avancé : envoyer vers mon propre dépôt GitHub</summary><p class="help">Pour qui veut recevoir ses signalements dans un dépôt à lui. Une fois réglé et coché, les signalements partent dans ce dépôt à la place de l'envoi aux développeurs.</p>${sgGhHtml()}</details>` : sgGhHtml()}`;
+  }
+  // « Envoyer mes signalements aux développeurs » : le choix de CET appareil (seulement s'il y a un relais)
+  function sgDevHtml(srv) {
+    const g = SG.gh || {}, rel = srv ? !!g.relais : sgRelaisAppareil();
+    if (!rel) return "";
+    const acc = sgLs.get(SG_ACC, ""), etat = srv && g.actif ? "Ta clé GitHub personnelle est active (Avancé) : les signalements partent dans ton dépôt à la place."
+      : srv && g.relaisErreur ? "Dernier essai : " + g.relaisErreur : srv && g.relaisAttente ? `${g.relaisAttente} signalement(s) en route.` : acc === "" ? "La question sera posée au prochain signalement." : "";
+    return `<h4 class="fh">Envoi aux développeurs</h4>
+      <div class="frow"><div class="fl"><label for="sgDev">Envoyer mes signalements aux développeurs</label><small class="help">Réglage de cet appareil. Partent : la phrase, la capture si elle est cochée, la version, l'appareil et les derniers messages techniques ; jamais les noms, adresses, e-mails, codes ou clés. Ils arrivent dans une fiche privée, lisible seulement par les développeurs.${etat ? " " + esc(etat) : ""}</small></div><div class="fc"><input type="checkbox" id="sgDev"${acc === "oui" ? " checked" : ""}></div></div>`;
   }
   function sgGhHtml() {
     const g = SG.gh || {}, es = g.essai;
@@ -18750,6 +18891,14 @@ FETES2D["saison:halloween"] = (() => {
     } catch (err) { SG.msg = "Impossible : " + err.message; re(); }
   });
   document.addEventListener("change", async (e) => {
+    if (e.target && e.target.id === "sgDev") {
+      const oui = !!e.target.checked; sgLs.set(SG_ACC, oui ? "oui" : "non");
+      const a = sgLs.get(SG_ATT, []); a.forEach((p) => { p.envoiDev = oui; }); sgLs.set(SG_ATT, a);
+      // les signalements de CET appareil encore « nouveau » sur le serveur suivent ce choix
+      try { if (GBX.base && GBX.info && (GBX.info.paired || GBX.local)) SG.gh = await gbx("/api/signalements/github", { envoiDev: oui, ids: sgLs.get(SG_MIENS, []) }); } catch (_) {}
+      SG.msg = oui ? "C'est noté : tes signalements partiront aux développeurs." : "C'est noté : tes signalements restent à la maison."; if (oui) sgVider().catch(() => {});
+      return sgCharger();
+    }
     const s = e.target.closest && e.target.closest('select[data-sgl="etat"]'); if (!s) return;
     try { await gbx("/api/signalements/" + s.dataset.v, { etat: s.value }); sgCharger(); } catch (err) { toast("Impossible : " + err.message); }
   });

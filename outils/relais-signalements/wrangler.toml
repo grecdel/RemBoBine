@@ -1,0 +1,20 @@
+# Relais des signalements Rembobine (Cloudflare Workers, plan gratuit).
+# Aucun identifiant de compte ni secret ici. Avec l'outil « wrangler » (facultatif : le tableau de bord suffit, voir LISEZMOI.md) :
+#   npx wrangler deploy
+#   npx wrangler secret put GITHUB_TOKEN        (la clé est tapée dans le terminal, jamais écrite dans un fichier)
+# La variable DEPOT (moi/mon-depot) se règle dans le tableau de bord, ou en décommentant [vars] ci-dessous.
+name = "rembobine-signalements"
+main = "worker.js"
+compatibility_date = "2024-09-23"
+workers_dev = true
+
+# [vars]
+# DEPOT = "moi/mon-depot"
+# MAX_JOUR = "60"
+# MAX_HEURE_IP = "6"
+
+# Espace KV des limites (facultatif mais conseillé ; gratuit). Créé par « npx wrangler kv namespace create LIMITES »,
+# qui donne l'identifiant à recopier ici (ce n'est pas un secret, mais il est propre à ton compte : ne le publie pas).
+# [[kv_namespaces]]
+# binding = "LIMITES"
+# id = "…"

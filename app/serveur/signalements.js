@@ -6,6 +6,10 @@
 //   GET  /api/signalements/<id>            → un rapport complet ; …/<id>/capture → son image
 //   POST /api/signalements/<id>            → { etat: "nouveau"|"envoye"|"corrige" } ou { action: "supprimer" }
 //   GET/POST /api/signalements/github      → envoi automatique (dépôt + clé de l'utilisateur, « essai », « effacer », « envoyer »)
+// Envoi aux développeurs (relais) : si la fabrication a donné l'adresse du relais (build.json, champ « relais ») et que
+// l'appareil a dit oui (champ « envoiDev » du rapport, demandé une fois sur chaque appareil), le rapport, nettoyé
+// (voir NETTOYAGE), part au relais ; sans internet il attend et repart plus tard. Une clé GitHub de l'utilisateur
+// réglée et active passe avant le relais (pas de doublon).
 //   GET  /bugreport                        → archive du journal du serveur (bouton « Télécharger un rapport de bug »)
 // Appareils reliés seulement (jamais les invités). La clé GitHub n'est JAMAIS renvoyée en entier, ni écrite dans un
 // journal ou un rapport ; elle est gardée dans un fichier lisible par ce seul utilisateur (droits 600).
@@ -79,6 +83,54 @@ function tarGz(fichiers) {
   return zlib.gzipSync(Buffer.concat(blocs));
 }
 const dateFr = (t) => { try { return new Date(t).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }); } catch (_) { return new Date(t).toISOString(); } };
+/*<NETTOYAGE>*/
+// Ce qui ne doit jamais partir d'un signalement : clés, jetons, mots de passe, e-mails, noms d'utilisateur dans les
+// chemins, adresses publiques. (Même bloc dans web/index.html, app/serveur/signalements.js et le relais :
+// app/serveur/test_relais.js vérifie qu'ils sont identiques.)
+const NET_CLES = /nom|name|anniv|mail|pin|pass|tok|key|secret|cle|addr|url|user|path|dir|folder|chemin|card|roms|ip/i;
+const NET_MOTIFS = [
+  [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, "[clé privée retirée]"],
+  [/\b(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{8,}/g, "[jeton retiré]"],
+  [/\b(?:sk|pk|rk)[-_](?:live|test|ant|proj)?[-_]?[A-Za-z0-9_-]{16,}/g, "[clé retirée]"],
+  [/\bAKIA[0-9A-Z]{16}\b/g, "[clé retirée]"],
+  [/\bxox[abprs]-[A-Za-z0-9-]{10,}/g, "[jeton retiré]"],
+  [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, "[jeton retiré]"],
+  [/\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+\/=-]{8,}/gi, "$1 [retiré]"],
+  [/([?&;](?:tok|lk|token|access_token|key|api_key|apikey|cle|code|pin|pass|password|mdp|sig|signature|secret|auth)=)[^&\s"'<>]+/gi, "$1[retiré]"],
+  [/((?:password|passwd|mot de passe|mdp|secret|token|jeton|api[_-]?key)\s*[:=]\s*)["']?[^\s"',;]{4,}/gi, "$1[retiré]"],
+  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[e-mail retiré]"],
+  [/(\/(?:home|Users|var\/home)\/)[^\/\s"'<>]+/g, "$1…"],
+  [/([A-Za-z]:\\(?:Users|Documents and Settings)\\)[^\\\s"'<>]+/gi, "$1…"],
+  [/\b[0-9a-fA-F]{32,}\b/g, "[empreinte retirée]"]
+];
+function netIp(m, a, b, c) {
+  a = +a; b = +b;
+  const privee = a === 10 || a === 127 || a === 0 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127);
+  return privee || a > 255 || b > 255 || +c > 255 ? m : a + "." + b + ".x.x";
+}
+function nettoyer(s) {
+  let x = String(s == null ? "" : s);
+  for (const [re, par] of NET_MOTIFS) x = x.replace(re, par);
+  return x.replace(/\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b/g, netIp);
+}
+// un petit objet « clé → valeur » : clés personnelles retirées, textes nettoyés et tronqués, profondeur limitée
+function nettoyerObjet(o, prof) {
+  prof = prof || 0;
+  if (o == null) return null;
+  if (typeof o === "number") return Number.isFinite(o) ? o : null;
+  if (typeof o === "boolean") return o;
+  if (typeof o === "string") return nettoyer(o.slice(0, 2000));
+  if (prof > 3) return null;
+  if (Array.isArray(o)) return o.slice(0, 60).map((v) => nettoyerObjet(v, prof + 1));
+  if (typeof o === "object") {
+    const r = {};
+    for (const k of Object.keys(o).slice(0, 80)) if (!NET_CLES.test(k)) r[nettoyer(k.slice(0, 60))] = nettoyerObjet(o[k], prof + 1);
+    return r;
+  }
+  return null;
+}
+/*</NETTOYAGE>*/
+
 const SOURCES = { page: "la page", telecommande: "la télécommande", module: "le module", plantage: "rapport de plantage" };
 
 // ---------- le texte d'un rapport (copier, archive, fiche GitHub) ----------
@@ -122,7 +174,7 @@ function createSignalements(o) {
   const saveIdx = () => { try { fs.writeFileSync(idxFile + ".tmp", JSON.stringify(index)); fs.renameSync(idxFile + ".tmp", idxFile); } catch (_) {} };
   const lire = (id) => { if (!/^[\w-]{6,40}$/.test(id)) return null; try { return JSON.parse(fs.readFileSync(path.join(dir, id, "rapport.json"), "utf8")); } catch (_) { return null; } };
   const ecrire = (r) => { const d = path.join(dir, r.id); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, "rapport.json.tmp"), JSON.stringify(r)); fs.renameSync(path.join(d, "rapport.json.tmp"), path.join(d, "rapport.json")); };
-  const entree = (r) => ({ id: r.id, t: r.t, phrase: r.phrase, source: r.source, etat: r.etat, lien: r.lien || "", capture: !!r.capture, resume: resume(r), envoi: r.envoi || null, taille: r.taille || 0 });
+  const entree = (r) => ({ id: r.id, t: r.t, phrase: r.phrase, source: r.source, etat: r.etat, lien: r.lien || "", capture: !!r.capture, resume: resume(r), envoi: r.envoi || null, taille: r.taille || 0, dev: !!r.dev });
   const majIdx = (r) => { const i = index.findIndex((e) => e.id === r.id); if (i >= 0) index[i] = entree(r); else index.push(entree(r)); saveIdx(); };
   function supprimer(id) {
     try { fs.rmSync(path.join(dir, id), { recursive: true, force: true }); } catch (_) {}
@@ -154,7 +206,7 @@ function createSignalements(o) {
     const d = new Date(t), p2 = (n) => String(n).padStart(2, "0");
     const id = `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}-${crypto.randomBytes(3).toString("hex")}`;
     const J = b.journaux && typeof b.journaux === "object" ? b.journaux : {};
-    const r = { v: 1, id, t, recu: now(), phrase: phrase || "Rapport de plantage", source, etat: "nouveau", lien: "",
+    const r = { v: 1, id, t, recu: now(), phrase: phrase || "Rapport de plantage", source, etat: "nouveau", lien: "", dev: b.envoiDev === true,
       contexte: propre(b.contexte) || {}, module: propre(b.module), plantage: b.plantage ? txt(b.plantage, 120000) : "",
       journaux: { page: lignes(J.page, 120, 400), module: lignes(J.module, 120, 400), serveur: lignes((o.journal && o.journal(80)) || [], 80, 400) },
       serveur: serveurInfo(), capture: "" };
@@ -189,12 +241,19 @@ function createSignalements(o) {
   // =====================================================================
   //  Envoi automatique vers un dépôt GitHub de l'utilisateur (sa clé « fine-grained », un seul dépôt)
   // =====================================================================
+  // adresse du relais des signalements (donnée par la fabrication) ; "" = pas de relais
+  const relaisUrl = () => {
+    let u = ""; try { u = String((o.relais && o.relais()) || ""); } catch (_) {}
+    return /^https:\/\/[A-Za-z0-9.-]+(:\d+)?(\/[A-Za-z0-9._~\/-]*)?$/.test(u) || /^http:\/\/127\.0\.0\.1:\d+(\/[A-Za-z0-9._~\/-]*)?$/.test(u) ? u.replace(/\/+$/, "") : "";
+  };
+
   const GH = (() => {
     const api = () => String(o.githubApi || process.env.REMBOBINE_GITHUB_API || "https://api.github.com").replace(/\/$/, "");
     const doFetch = (...a) => (o.fetch || fetch)(...a);
     let cfg = { depot: "", cle: "", actif: false, erreur: "", essai: null, t: 0 };
     try { cfg = { ...cfg, ...JSON.parse(fs.readFileSync(ghFile, "utf8")) }; } catch (_) {}
-    let pauseJusqua = 0, minuterie = null, enCours = false, dernierEcrit = 0;
+    let pauseJusqua = 0, minuterie = null, enCours = false, dernierEcrit = 0, pauseRelais = 0, relaisErreur = "";
+    const actifGh = () => !!(cfg.actif && cfg.cle && depotOk(cfg.depot));
     const save = () => {
       try {
         fs.writeFileSync(ghFile + ".tmp", JSON.stringify(cfg), { mode: 0o600 }); fs.chmodSync(ghFile + ".tmp", 0o600);
@@ -205,7 +264,8 @@ function createSignalements(o) {
     const net = (s) => { let x = String(s || ""); if (cfg.cle) x = x.split(cfg.cle).join("…"); return x.replace(/(gh[pousr]_|github_pat_)[A-Za-z0-9_]{8,}/g, "…").slice(0, 300); };
     const masque = (c) => (c ? (c.startsWith("github_pat_") ? "github_pat_…" : c.slice(0, 4) + "…") + c.slice(-4) : "");
     const etat = () => ({ ok: true, depot: cfg.depot, cle: masque(cfg.cle), aCle: !!cfg.cle, actif: !!cfg.actif, erreur: cfg.erreur || "", essai: cfg.essai || null,
-      attente: index.filter((e) => e.etat === "nouveau").length, pause: pauseJusqua > now() ? pauseJusqua : 0 });
+      attente: index.filter((e) => e.etat === "nouveau").length, pause: pauseJusqua > now() ? pauseJusqua : 0,
+      relais: !!relaisUrl(), relaisAttente: index.filter((e) => e.etat === "nouveau" && e.dev).length, relaisErreur, relaisPause: pauseRelais > now() ? pauseRelais : 0 });
     const depotOk = (d) => /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(d) && !/\.\./.test(d);
     const attendre = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unref) t.unref(); });
 
@@ -291,19 +351,45 @@ function createSignalements(o) {
       return e;
     }
 
+    // ---- envoi aux développeurs, par le relais (aucune clé ici : le relais a la sienne) ----
+    async function envoyerRelais(r) {
+      const u = relaisUrl();
+      const c = { ...(r.contexte || {}) }; delete c.profil;
+      const p = { id: r.id, t: r.t, phrase: nettoyer(r.phrase), source: r.source, contexte: nettoyerObjet(c), serveur: nettoyerObjet(r.serveur), module: nettoyerObjet(r.module),
+        plantage: r.plantage ? nettoyer(String(r.plantage).slice(-20000)) : "",
+        journaux: Object.fromEntries(["page", "serveur", "module"].map((k) => [k, ((r.journaux || {})[k] || []).slice(-80).map((l) => nettoyer(l))])) };
+      if (r.capture) {
+        try { const im = fs.readFileSync(path.join(dir, r.id, r.capture)); if (im.length <= 1024 * 1024) p.capture = `data:image/${r.capture.endsWith(".webp") ? "webp" : "jpeg"};base64,` + im.toString("base64"); } catch (_) {}
+      }
+      const b = (o.build && o.build()) || {}, ver = String(b.label || (o.version && o.version()) || "1").replace(/[^\w.+-]/g, "").slice(0, 40) || "1";
+      let res;
+      try {
+        res = await doFetch(u + "/signalement", { method: "POST", headers: { "Content-Type": "application/json", "X-Rembobine-Version": ver, "User-Agent": "Rembobine/" + ver }, body: JSON.stringify(p), signal: AbortSignal.timeout(60000) });
+      } catch (e) { const x = new Error("pas d'internet ou relais injoignable"); x.reseau = true; throw x; }
+      let j = null; try { j = await res.json(); } catch (_) {}
+      if (res.status === 429 || res.status === 503) {
+        const apres = Number(res.headers.get("retry-after")) || 900; pauseRelais = now() + Math.min(apres, 86400) * 1000;
+        const x = new Error("le relais est occupé (" + txt((j && j.err) || res.status, 100) + "), nouvel essai à " + new Date(pauseRelais).toLocaleTimeString("fr-FR")); x.limite = true; x.relais = true; throw x;
+      }
+      if (res.status !== 200 && res.status !== 201) throw new Error("le relais répond " + res.status + (j && j.err ? " (" + txt(j.err, 100) + ")" : ""));
+      r.etat = "envoye"; r.envoi = { t: now(), ok: true, par: "relais", ref: txt(j && j.ref, 20) }; ecrire(r); majIdx(r);
+    }
+
     async function vider() {
-      if (enCours || !cfg.actif || !cfg.cle || !depotOk(cfg.depot)) return;
-      if (pauseJusqua > now()) { planifier(pauseJusqua - now() + 500); return; }
+      const gh = actifGh(), rel = relaisUrl();
+      if (enCours || (!gh && !rel)) return;
+      const pause = gh ? pauseJusqua : pauseRelais;
+      if (pause > now()) { planifier(pause - now() + 500); return; }
       enCours = true;
       try {
-        const file = index.filter((e) => e.etat === "nouveau" && (!e.envoi || !e.envoi.prochain || e.envoi.prochain <= now())).sort((a, b) => a.t - b.t).slice(0, 20);
+        const file = index.filter((e) => e.etat === "nouveau" && (gh || e.dev) && (!e.envoi || !e.envoi.prochain || e.envoi.prochain <= now())).sort((a, b) => a.t - b.t).slice(0, 20);
         for (const e of file) {
           const r = lire(e.id); if (!r || r.etat !== "nouveau") continue;
-          try { await envoyerUn(r); cfg.erreur = ""; }
+          try { if (gh) { await envoyerUn(r); cfg.erreur = ""; } else { await envoyerRelais(r); relaisErreur = ""; } }
           catch (err) {
-            const n = ((r.envoi && r.envoi.essais) || 0) + 1, attente = err.limite ? pauseJusqua - now() : [60, 300, 900, 3600][Math.min(3, n - 1)] * 1000;
+            const n = ((r.envoi && r.envoi.essais) || 0) + 1, attente = err.limite ? (gh ? pauseJusqua : pauseRelais) - now() : [60, 300, 900, 3600][Math.min(3, n - 1)] * 1000;
             r.envoi = { t: now(), ok: false, essais: n, erreur: net(err.message), prochain: now() + attente }; ecrire(r); majIdx(r);
-            cfg.erreur = net(err.message);
+            if (gh) cfg.erreur = net(err.message); else relaisErreur = net(err.message);
             if (err.cle) { cfg.actif = false; cfg.erreur = "Envoi automatique arrêté : " + cfg.erreur; }
             log("warn", "envoi d'un signalement : " + net(err.message));
             if (err.reseau || err.limite || err.cle) break;   // pas d'internet, limite, clé refusée : inutile d'essayer les suivants
@@ -312,11 +398,11 @@ function createSignalements(o) {
         save();
         if (o.emit) o.emit({ type: "signalements" });
       } finally { enCours = false; }
-      const prochain = index.filter((e) => e.etat === "nouveau" && e.envoi && e.envoi.prochain).map((e) => e.envoi.prochain).sort((a, b) => a - b)[0];
+      const prochain = index.filter((e) => e.etat === "nouveau" && (actifGh() || e.dev) && e.envoi && e.envoi.prochain).map((e) => e.envoi.prochain).sort((a, b) => a - b)[0];
       if (prochain) planifier(Math.max(5000, prochain - now()));
     }
     function planifier(ms) {
-      if (!cfg.actif) return;
+      if (!actifGh() && !relaisUrl()) return;
       clearTimeout(minuterie); minuterie = setTimeout(() => { vider().catch(() => {}); }, Math.max(200, ms)); if (minuterie.unref) minuterie.unref();
     }
 
@@ -325,7 +411,13 @@ function createSignalements(o) {
       const b = (await lireCorps(req, 20000)) || {};
       if (b.action === "effacer") { cfg = { depot: "", cle: "", actif: false, erreur: "", essai: null, t: now() }; try { fs.rmSync(ghFile, { force: true }); } catch (_) {} return h.send(res, 200, etat()); }
       if (b.action === "essai") { const r = await essayer(); return h.send(res, 200, { ...etat(), resultat: r }); }
-      if (b.action === "envoyer") { for (const e of index) if (e.etat === "nouveau" && e.envoi) { e.envoi.prochain = 0; } pauseJusqua = Math.min(pauseJusqua, now()); await vider(); return h.send(res, 200, etat()); }
+      if (b.action === "envoyer") { for (const e of index) if (e.etat === "nouveau" && e.envoi) { e.envoi.prochain = 0; } pauseJusqua = Math.min(pauseJusqua, now()); pauseRelais = Math.min(pauseRelais, now()); await vider(); return h.send(res, 200, etat()); }
+      // l'appareil change d'avis sur l'envoi aux développeurs : ses rapports encore « nouveau » suivent (seulement ceux qu'il désigne)
+      if (typeof b.envoiDev === "boolean" && Array.isArray(b.ids)) {
+        for (const id of b.ids.slice(0, 300)) { const r = lire(String(id)); if (r && r.etat === "nouveau") { r.dev = b.envoiDev; ecrire(r); majIdx(r); } }
+        if (b.envoiDev) planifier(500);
+        return h.send(res, 200, etat());
+      }
       // réglage : dépôt, clé (seulement si une nouvelle est donnée), actif
       if (typeof b.depot === "string") {
         const d = b.depot.trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/, "").replace(/\/+$/, "");
@@ -340,7 +432,7 @@ function createSignalements(o) {
       }
       if (typeof b.actif === "boolean") cfg.actif = b.actif && !!cfg.cle && depotOk(cfg.depot);
       cfg.erreur = ""; cfg.t = now(); save();
-      if (cfg.actif) planifier(500);
+      planifier(500);
       return h.send(res, 200, etat());
     }
     // au démarrage : ce qui attend part un peu plus tard (le serveur a le temps de démarrer)
@@ -392,4 +484,4 @@ function createSignalements(o) {
   return { route, creer, texteTout, archive, github: GH, stop: () => GH.stop() };
 }
 
-module.exports = { createSignalements, tarGz, texte };
+module.exports = { createSignalements, tarGz, texte, nettoyer, nettoyerObjet };

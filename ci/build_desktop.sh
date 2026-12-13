@@ -12,6 +12,10 @@ V=$(cat VERSION); BN=${BUILD_NUMBER:-0}; BDATE=${BUILD_DATE:-$(date -u +%Y-%m-%d
 # des versions s'il est réglé, sinon le dépôt de la fabrication) ; un nom mal formé retombe sur grecdel/Rembobine
 DEPOT=${RBB_DEPOT:-${GITHUB_REPOSITORY:-grecdel/Rembobine}}
 echo "$DEPOT" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || DEPOT=grecdel/Rembobine
+# adresse du relais des signalements (variable de dépôt RBB_RELAIS_URL, pas un secret ; voir outils/relais-signalements) :
+# vide ou mal formée = pas de relais (les signalements restent à la maison, comme avant)
+RELAIS=${RBB_RELAIS_URL:-}
+echo "$RELAIS" | grep -Eq '^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$' || RELAIS=""
 mkdir -p "$OUT" "$DL"
 # Electron : chaque archive est comparée à la liste d'empreintes publiée avec la version (SHASUMS256.txt) ;
 # une archive abîmée ou remplacée arrête la fabrication
@@ -39,7 +43,7 @@ mkapp() {
   mkdir -p "$1/app/lecteur"; cp app/lecteur/*.lua app/lecteur/seul.html "$1/app/lecteur/"
   # le serveur de la maison : tous ses fichiers, sauf les tests
   mkdir -p "$1/app/serveur"; for f in app/serveur/*.js; do case "$f" in */test_*) ;; *) cp "$f" "$1/app/serveur/" ;; esac; done
-  printf '{"version":"%s","build":%s,"label":"%s+%s","date":"%s","commit":"%s","depot":"%s"}\n' "$V" "$BN" "$V" "$BN" "$BDATE" "${GITHUB_SHA:-local}" "$DEPOT" > "$1/app/build.json"
+  printf '{"version":"%s","build":%s,"label":"%s+%s","date":"%s","commit":"%s","depot":"%s","relais":"%s"}\n' "$V" "$BN" "$V" "$BN" "$BDATE" "${GITHUB_SHA:-local}" "$DEPOT" "$RELAIS" > "$1/app/build.json"
   mkdir -p "$1/app/web"; cp web/index.html "$1/app/web/index.html"
   # les sons de démarrage par époque (un petit fichier par époque, chargé seulement pour celle du salon)
   mkdir -p "$1/app/web/demarrage"; cp web/demarrage/*.ogg "$1/app/web/demarrage/"

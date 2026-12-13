@@ -163,7 +163,13 @@ public class RembobineActivity extends Activity {
 					// « Signaler un problème » : capture de l'écran, rapports laissés par le module (comme l'appli de bureau)
 					" capture: function () { return Promise.resolve(GbxAndroid.capture(K)); }," +
 					" rapports: function () { var r = {}; try { r = JSON.parse(GbxAndroid.rapports(K)) || {}; } catch (e) {} return Promise.resolve({ plantage: r.plantage || null, attente: r.attente || [], journal: [] }); }," +
-					" rapportsVus: function (n) { GbxAndroid.rapportsVus(K, JSON.stringify(n || [])); return Promise.resolve(true); } }; })(" + JSONObject.quote(cle) + ");", null);
+					" rapportsVus: function (n) { GbxAndroid.rapportsVus(K, JSON.stringify(n || [])); return Promise.resolve(true); }," +
+					// envoi aux développeurs par le relais des signalements (adresse donnée par la fabrication, jamais par la page) :
+					// dispo() → vrai si l'appli en connaît un ; envoyer(rapport) → { ok, status, ref, apres } (réponse par window.rbbRelaisFini)
+					" relais: { dispo: function () { try { return !!GbxAndroid.relaisDispo(K); } catch (e) { return false; } }," +
+					"  envoyer: function (p) { return new Promise(function (r) { var id = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), w = window.__rbbRelais = window.__rbbRelais || {}; w[id] = r;" +
+					"   setTimeout(function () { if (w[id]) { delete w[id]; r({ ok: false, status: 0 }); } }, 90000); GbxAndroid.relaisEnvoyer(K, id, JSON.stringify(p || {})); }); } } };" +
+					" window.rbbRelaisFini = function (id, x) { var w = window.__rbbRelais || {}, f = w[id]; if (f) { delete w[id]; f(x || { ok: false, status: 0 }); } }; })(" + JSONObject.quote(cle) + ");", null);
 				if (openRemote) { openRemote = false; v.evaluateJavascript("setTimeout(function () { window.rbbRemoteOpen && window.rbbRemoteOpen(); }, 900);", null); }
 			}
 		});
@@ -212,6 +218,21 @@ public class RembobineActivity extends Activity {
 		StringBuilder h = new StringBuilder();
 		for (byte x : b) h.append(String.format("%02x", x & 0xff));
 		return h.toString();
+	}
+	// adresse du relais des signalements, donnée par la fabrication ("" = pas de relais)
+	private String relaisUrl() {
+		String u = MiseAJour.maVersion(this).optString("relais", "");
+		return u.matches("^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$") ? u.replaceAll("/+$", "") : "";
+	}
+	private void relaisFini(final String id, final boolean reussi, final int code, final String ref, final int apres) {
+		runOnUiThread(new Runnable() { public void run() {
+			if (web == null || !ours(web.getUrl() == null ? null : Uri.parse(web.getUrl()))) return;
+			try {
+				JSONObject x = new JSONObject();
+				x.put("ok", reussi); x.put("status", code); x.put("ref", ref); x.put("apres", apres);
+				web.evaluateJavascript("window.rbbRelaisFini && window.rbbRelaisFini(" + JSONObject.quote(id) + ", " + x.toString() + ");", null);
+			} catch (Exception ignored) {}
+		} });
 	}
 	private boolean ok(String k) {
 		return pageOk && k != null && java.security.MessageDigest.isEqual(cle.getBytes(StandardCharsets.UTF_8), k.getBytes(StandardCharsets.UTF_8));
@@ -362,6 +383,59 @@ public class RembobineActivity extends Activity {
 				r.put("attente", a);
 			} catch (Exception ignored) {}
 			return r.toString();
+		}
+
+		// ---------- envoi aux développeurs (relais des signalements) ----------
+		// L'adresse vient de la fabrication (res/raw/rbb_build.json, champ « relais », variable RBB_RELAIS_URL), jamais
+		// de la page : la page ne peut faire envoyer que vers ce relais. Le rapport est déjà nettoyé par la page, et de
+		// nouveau par le relais. Réponse à la page : window.rbbRelaisFini(id, { ok, status, ref, apres }).
+		@JavascriptInterface
+		public boolean relaisDispo(String k) {
+			return ok(k) && !relaisUrl().isEmpty();
+		}
+
+		@JavascriptInterface
+		public void relaisEnvoyer(String k, final String id, final String json) {
+			if (id == null || !id.matches("^[A-Za-z0-9_-]{1,40}$")) return;
+			final String u = relaisUrl();
+			if (!ok(k) || u.isEmpty() || json == null || json.length() > 1700 * 1024) { relaisFini(id, false, 0, "", 0); return; }
+			final String ver = MiseAJour.maVersion(RembobineActivity.this).optString("label", "1").replaceAll("[^A-Za-z0-9_.+-]", "");
+			new Thread(new Runnable() {
+				public void run() {
+					java.net.HttpURLConnection c = null;
+					int code = 0, apres = 0; String ref = "";
+					try {
+						c = (java.net.HttpURLConnection) new java.net.URL(u + "/signalement").openConnection();
+						c.setInstanceFollowRedirects(false);
+						c.setConnectTimeout(20000);
+						c.setReadTimeout(60000);
+						c.setRequestMethod("POST");
+						c.setDoOutput(true);
+						c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+						c.setRequestProperty("X-Rembobine-Version", ver.isEmpty() ? "1" : ver);
+						c.setRequestProperty("User-Agent", "Rembobine-Android/" + (ver.isEmpty() ? "1" : ver));
+						byte[] b = json.getBytes(StandardCharsets.UTF_8);
+						c.setFixedLengthStreamingMode(b.length);
+						java.io.OutputStream o = c.getOutputStream();
+						try { o.write(b); } finally { o.close(); }
+						code = c.getResponseCode();
+						try { apres = Integer.parseInt(c.getHeaderField("Retry-After")); } catch (Exception ignored) {}
+						java.io.InputStream in = code < 400 ? c.getInputStream() : c.getErrorStream();
+						if (in != null) {
+							try {
+								JSONObject r = new JSONObject(new String(lireTout(in, 8192), StandardCharsets.UTF_8));
+								ref = r.optString("ref", "");
+								if (!ref.matches("^#?[0-9]{1,10}$")) ref = "";
+							} catch (Exception ignored) {} finally { try { in.close(); } catch (Exception ignored) {} }
+						}
+					} catch (Exception e) {
+						code = 0;
+					} finally {
+						if (c != null) c.disconnect();
+					}
+					relaisFini(id, code == 200 || code == 201, code, ref, apres);
+				}
+			}).start();
 		}
 
 		// la page les a rangés sur le serveur (ou chez elle) : retirés du dossier d'échange
