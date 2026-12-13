@@ -15,7 +15,8 @@
   const PROGS = ["Fixe", "Clignotant", "Scintillement", "Vague", "Chenillard", "Lent fondu", "Étoiles filantes", "Combinaison"];
   const CLE = "rembobine.noelGuirlande";
   const jour = () => new Date().toDateString();
-  const lire = () => { try { const v = JSON.parse(localStorage.getItem(CLE) || "{}"); if (v.j === jour()) return v; } catch (_) {} return { j: jour(), p: 2, on: true, mus: false, air: 0 }; };
+  // air : 0..4 = cet air-là en boucle, 5 = tous les airs à la suite en boucle (k = celui qui joue) ; gardé pour la journée
+  const lire = () => { try { const v = JSON.parse(localStorage.getItem(CLE) || "{}"); if (v.j === jour()) { if (v.v !== 2) { v.v = 2; v.air = 5; v.k = 0; } return v; } } catch (_) {} return { j: jour(), v: 2, p: 2, on: true, mus: false, air: 0, k: 0 }; };
   const ecrire = (v) => { try { localStorage.setItem(CLE, JSON.stringify(v)); } catch (_) {} };
   let st = lire();
   const appliquer = () => { const s = document.getElementById("salon"); if (!s) return;
@@ -41,7 +42,11 @@
     pas();
   }
   function arreter() { clearTimeout(puce.tm); puce.seq = null; }
-  const boucle = () => { if (st.mus && st.on) jouer(st.air, "puce", () => { st.air = (st.air + 1) % MEL.length; ecrire(st); puce.tm = setTimeout(boucle, 1600); }); };
+  const TOUS = MEL.length;
+  const nomAir = (a) => a >= TOUS ? "tous à la suite" : `« ${MEL[a][0]} »`;
+  const boucle = () => { if (!(st.mus && st.on)) return;
+    const a = st.air >= TOUS ? (st.k || 0) % TOUS : st.air;
+    jouer(a, "puce", () => { if (st.air >= TOUS) { st.k = (a + 1) % TOUS; ecrire(st); } puce.tm = setTimeout(boucle, 1600); }); };
 
   // --- les gestes (cliquer sur le sapin, sur le boîtier, sur le Père Noël) ---
   FETES2D_ACT["sapin"] = () => {
@@ -50,11 +55,18 @@
     toast(st.on ? `Guirlandes : programme ${st.p + 1} sur 8, « ${PROGS[st.p]} ». Clique encore pour le suivant.` : "Guirlandes éteintes. Clique sur le sapin pour les rallumer.");
     if (!st.on) arreter(); else if (st.mus && !puce.seq) boucle();
   };
+  // la puce : choisir l'air (5 airs puis « tous à la suite », en boucle) ; elle se met à jouer si elle était coupée
   FETES2D_ACT["puce"] = () => {
     if (!st.on) { toast("Les guirlandes sont éteintes : allume-les d'abord (clic sur le sapin)."); return; }
-    if (!st.mus) { st.mus = true; ecrire(st); boucle(); toast(`La puce de la guirlande joue « ${MEL[st.air][0]} ». Clique encore pour l'air suivant.`); }
-    else if (st.air < MEL.length - 1 && puce.seq) { st.air++; ecrire(st); boucle(); toast(`« ${MEL[st.air][0]} »`); }
-    else { st.mus = false; st.air = 0; ecrire(st); arreter(); toast("La puce musicale se tait."); }
+    if (st.mus) { st.air = (st.air + 1) % (TOUS + 1); st.k = 0; }
+    st.mus = true; ecrire(st); playRoom("switch"); boucle();
+    toast(`Air : ${nomAir(st.air)}, en boucle`);   // (court : sur téléphone, un message plus long couvrait la puce)
+  };
+  // le petit interrupteur : couper / remettre la musique (l'air choisi est gardé)
+  FETES2D_ACT["pucestop"] = () => {
+    if (!st.on) { toast("Les guirlandes sont éteintes : allume-les d'abord (clic sur le sapin)."); return; }
+    st.mus = !st.mus; ecrire(st); playRoom("switch");
+    if (st.mus) { boucle(); toast(`Musique : ${nomAir(st.air)}`); } else { arreter(); toast("Musique coupée"); }
   };
   let pn = 0;
   FETES2D_ACT["perenoel"] = (el) => {
@@ -67,7 +79,10 @@
   setTimeout(() => { appliquer(); if (st.mus && st.on) boucle(); }, 800);
 
   // --- dessins ---
-  const boitier = () => `<g ${hsAttrs("fx:puce", 1676, 596, 570, "La puce musicale des guirlandes")}><g transform="translate(1676 604)"><rect x="-22" y="-30" width="44" height="36" fill="transparent"/>
+  const boitier = () => `<g ${hsAttrs("fx:pucestop", 1630, 598, 574, "Couper ou remettre la musique des guirlandes")}><g transform="translate(1630 604)"><rect x="-14" y="-24" width="28" height="30" fill="transparent"/>
+      <path d="M10 -4 Q24 -6 33 -8" stroke="#1e3a22" stroke-width="1.6" fill="none"/>
+      <rect x="-10" y="-11" width="20" height="11" rx="2" fill="#e9e6df" stroke="#9a968e"/><rect x="-3" y="-15" width="6" height="6" rx="1" fill="#2a2d33"/></g></g>
+    <g ${hsAttrs("fx:puce", 1676, 596, 570, "La puce musicale des guirlandes : choisir l'air")}><g transform="translate(1676 604)"><rect x="-22" y="-30" width="44" height="36" fill="transparent"/>
       <path d="M8 -6 Q40 -14 70 -26" stroke="#1e3a22" stroke-width="1.6" fill="none"/>
       <rect x="-13" y="-17" width="26" height="17" rx="3" fill="#2a2d33" stroke="#555a62"/><circle cx="-5" cy="-9" r="3.4" fill="#d4142a" class="nj-led"/><rect x="2" y="-12" width="7" height="6" rx="1" fill="#e8c15a"/><path d="M3 -3 h5" stroke="#8a8d94"/></g></g>`;
   const pereNoel = () => {
