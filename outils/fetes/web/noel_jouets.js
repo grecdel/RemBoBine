@@ -85,21 +85,50 @@
     <g ${hsAttrs("fx:puce", 1676, 596, 570, "La puce musicale des guirlandes : choisir l'air")}><g transform="translate(1676 604)"><rect x="-22" y="-30" width="44" height="36" fill="transparent"/>
       <path d="M8 -6 Q40 -14 70 -26" stroke="#1e3a22" stroke-width="1.6" fill="none"/>
       <rect x="-13" y="-17" width="26" height="17" rx="3" fill="#2a2d33" stroke="#555a62"/><circle cx="-5" cy="-9" r="3.4" fill="#d4142a" class="nj-led"/><rect x="2" y="-12" width="7" height="6" rx="1" fill="#e8c15a"/><path d="M3 -3 h5" stroke="#8a8d94"/></g></g>`;
+  // Le Père Noël animé dans son fauteuil à bascule : à l'échelle du canapé dessiné (assise à hauteur de la sienne),
+  // dessiné à 1/1,9 puis agrandi (le balancement, la tête et le bras gardent leurs propres transformations).
   const pereNoel = () => {
-    const r = "#b3121f", b = "#f4f1ea", p = "#f2d2b6";
-    return `<g ${hsAttrs("fx:perenoel", 856, 552, 500, "Le Père Noël animé : appuyer sur son bouton")}><g transform="translate(856 602)"><rect x="-40" y="-118" width="80" height="124" fill="transparent"/><g class="nj-rock">
-      <path d="M-34 0 Q0 10 34 0" stroke="#6b3f22" stroke-width="4" fill="none"/><rect x="-26" y="-34" width="4" height="34" fill="#7a4a2e"/><rect x="22" y="-34" width="4" height="34" fill="#7a4a2e"/>
-      <rect x="-28" y="-38" width="56" height="6" rx="2" fill="#8a5632"/><rect x="18" y="-92" width="8" height="58" rx="3" fill="#7a4a2e"/>
-      <ellipse cx="0" cy="-54" rx="18" ry="20" fill="${r}"/><rect x="-18" y="-50" width="36" height="5" fill="#1a1414"/><rect x="-4" y="-51" width="8" height="7" fill="#e8c15a"/>
-      <path d="M-14 -38 l-14 2 l0 16 l7 0 l1 -12 Z M6 -38 l-12 2 l-2 16 l7 0 l2 -12 Z" fill="${r}"/><rect x="-32" y="-22" width="11" height="7" rx="2" fill="#1a1414"/><rect x="-12" y="-22" width="11" height="7" rx="2" fill="#1a1414"/>
-      <g class="nj-bras"><path d="M-14 -66 q-12 10 -10 24" stroke="${r}" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="-24" cy="-40" r="4.5" fill="${b}"/></g>
-      <path d="M14 -66 q10 10 6 22" stroke="${r}" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="20" cy="-42" r="4.5" fill="${b}"/>
-      <g class="nj-tete"><circle cx="0" cy="-80" r="11" fill="${p}"/><path d="M-11 -80 Q-12 -62 0 -60 Q12 -62 11 -80 Q6 -73 0 -74 Q-6 -73 -11 -80 Z" fill="${b}"/>
-        <circle cx="-4" cy="-82" r="1.4" fill="#222"/><circle cx="4" cy="-82" r="1.4" fill="#222"/><circle cx="0" cy="-78" r="2.2" fill="#e8907c"/>
-        <path d="M-12 -86 Q-2 -108 16 -96 L10 -88 Z" fill="${r}"/><rect x="-13" y="-89" width="25" height="5" rx="2.5" fill="${b}"/><circle cx="16" cy="-96" r="3.4" fill="${b}"/></g>
-      <circle cx="-18" cy="-36" r="3" fill="#2fa86a"/></g>
-      <g class="nj-bulle" style="opacity:0"><rect x="-104" y="-132" width="90" height="26" rx="8" fill="#fffdf6" stroke="#c4122f"/><path d="M-30 -106 l14 10 l-6 -10 Z" fill="#fffdf6" stroke="#c4122f"/>
-        <text x="-59" y="-123" text-anchor="middle" font-size="9" font-weight="700" fill="#8f1d24">Ho ho ho !</text><text x="-59" y="-111" text-anchor="middle" font-size="8.5" fill="#8f1d24">Joyeux Noël !</text></g></g></g>`;
+    const r = "#b3121f", rf = "#86101a", b = "#f4f1ea", bo = "#d9d3c7", p = "#f2d2b6", w = "#7a4a2e", wf = "#5a341f", wc = "#9a6238";
+    const fuseaux = [-15, -7.5, 0, 7.5, 15].map(x => `<rect x="${x - 1.6}" y="-104" width="3.2" height="62" rx="1.4" fill="${wc}"/>`).join("");
+    return `<g ${hsAttrs("fx:perenoel", 836, 500, 380, "Le Père Noël animé : appuyer sur son bouton")}><g transform="translate(836 604)"><rect x="-80" y="-232" width="160" height="240" fill="transparent"/><g class="nj-rock"><g transform="scale(1.9)">
+      <path d="M-40 -2 Q0 9 40 -2" stroke="${wf}" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M-36 1 Q0 11 38 1" stroke="${w}" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M-24 -110 Q0 -122 24 -110 L24 -104 Q0 -114 -24 -104 Z" fill="${w}" stroke="${wf}" stroke-width=".8"/>${fuseaux}
+      <rect x="-27" y="-112" width="5" height="76" rx="2" fill="${w}"/><rect x="22" y="-112" width="5" height="76" rx="2" fill="${w}"/>
+      <circle cx="-24.5" cy="-113" r="3.2" fill="${wc}"/><circle cx="24.5" cy="-113" r="3.2" fill="${wc}"/>
+      <rect x="-30" y="-36" width="5" height="36" rx="1.5" fill="${w}"/><rect x="25" y="-36" width="5" height="36" rx="1.5" fill="${w}"/>
+      <rect x="-27" y="-22" width="54" height="2.6" rx="1" fill="${wf}"/>
+      <rect x="-32" y="-42" width="64" height="7" rx="2.5" fill="${wc}" stroke="${wf}" stroke-width=".8"/>
+      <rect x="-26" y="-47" width="52" height="7" rx="3" fill="#8f1d24"/><path d="M-20 -47 v7 M-8 -47 v7 M4 -47 v7 M16 -47 v7 M-26 -43.5 h52" stroke="#2f6b3c" stroke-width="1.2" opacity=".8"/>
+      <rect x="-40" y="-68" width="17" height="5" rx="2.4" fill="${wc}" stroke="${wf}" stroke-width=".7"/><rect x="23" y="-68" width="17" height="5" rx="2.4" fill="${wc}" stroke="${wf}" stroke-width=".7"/>
+      <rect x="-37" y="-64" width="4" height="25" rx="1.5" fill="${w}"/><rect x="33" y="-64" width="4" height="25" rx="1.5" fill="${w}"/>
+      <path d="M-25 -92 Q-12 -101 0 -100 Q12 -101 25 -92 L27 -50 Q0 -44 -27 -50 Z" fill="${r}"/>
+      <path d="M-25 -92 Q-28 -70 -27 -50" stroke="${rf}" stroke-width="2" fill="none"/><path d="M25 -92 Q28 -70 27 -50" stroke="${rf}" stroke-width="2" fill="none"/>
+      <rect x="-27" y="-56" width="54" height="7" rx="1.5" fill="#1a1414"/><rect x="-5.5" y="-57.5" width="11" height="10" rx="1.5" fill="none" stroke="#e8c15a" stroke-width="2.2"/><rect x="-1" y="-54" width="2" height="3" fill="#e8c15a"/>
+      <path d="M-3.5 -88 Q-4.5 -70 -3.5 -57 L3.5 -57 Q4.5 -70 3.5 -88 Z" fill="${b}"/><circle cx="0" cy="-76" r="1.2" fill="${bo}"/><circle cx="0" cy="-66" r="1.2" fill="${bo}"/>
+      <path d="M-27 -50 Q0 -43 27 -50 L28 -44 Q0 -37 -28 -44 Z" fill="${b}" stroke="${bo}" stroke-width=".6"/>
+      <path d="M-24 -46 Q-28 -30 -21 -18 L-9 -18 Q-6 -32 -3 -44 Z M24 -46 Q28 -30 21 -18 L9 -18 Q6 -32 3 -44 Z" fill="${r}"/>
+      <path d="M-22 -24 Q-15 -27 -8 -24 M22 -24 Q15 -27 8 -24" stroke="${rf}" stroke-width="1.4" fill="none"/>
+      <rect x="-23" y="-20" width="15" height="5" rx="2.4" fill="${b}"/><rect x="8" y="-20" width="15" height="5" rx="2.4" fill="${b}"/>
+      <path d="M-22 -15 L-9 -15 L-9 -6 Q-9 -2 -14 -2 L-27 -2 Q-29 -6 -22 -9 Z M22 -15 L9 -15 L9 -6 Q9 -2 14 -2 L27 -2 Q29 -6 22 -9 Z" fill="#1a1414"/>
+      <path d="M-27 -2 h18 M27 -2 h-18" stroke="#3a3030" stroke-width="1.4"/><path d="M-20 -12 q2 -2 5 -1 M20 -12 q-2 -2 -5 -1" stroke="#5a5050" stroke-width="1" fill="none"/>
+      <path d="M17 -88 Q30 -80 30 -64 Q30 -54 22 -50" stroke="${r}" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M28 -60 l-8 5" stroke="${b}" stroke-width="5" stroke-linecap="round"/>
+      <path d="M17 -48 q6 -5 11 0 q2 5 -3 7 q-6 2 -8 -2 Z" fill="${b}" stroke="${bo}" stroke-width=".6"/>
+      <g class="nj-bras"><path d="M-17 -88 Q-30 -80 -30 -64 Q-30 -54 -22 -50" stroke="${r}" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M-28 -60 l8 5" stroke="${b}" stroke-width="5" stroke-linecap="round"/>
+        <path d="M-17 -48 q-6 -5 -11 0 q-2 5 3 7 q6 2 8 -2 Z" fill="${b}" stroke="${bo}" stroke-width=".6"/><path d="M-27 -48 q-3 -4 0 -6" stroke="${b}" stroke-width="2.4" stroke-linecap="round" fill="none"/></g>
+      <g class="nj-tete">
+        <path d="M-14 -112 Q-20 -98 -19 -84 Q-16 -80 -12 -86 Z M14 -112 Q20 -98 19 -84 Q16 -80 12 -86 Z" fill="${b}" stroke="${bo}" stroke-width=".6"/>
+        <ellipse cx="0" cy="-106" rx="12" ry="13" fill="${p}"/><circle cx="-7" cy="-102" r="3.2" fill="#eda9a0" opacity=".7"/><circle cx="7" cy="-102" r="3.2" fill="#eda9a0" opacity=".7"/>
+        <path d="M-12 -103 Q-15 -86 -9 -77 Q-5 -70 0 -69 Q5 -70 9 -77 Q15 -86 12 -103 Q9 -96 5 -97 Q0 -95 -5 -97 Q-9 -96 -12 -103 Z" fill="${b}" stroke="${bo}" stroke-width=".6"/>
+        <path d="M-8 -90 q3 4 0 9 M-3 -88 q2 5 0 11 M3 -88 q-2 5 0 11 M8 -90 q-3 4 0 9" stroke="${bo}" stroke-width=".8" fill="none"/>
+        <path d="M0 -99 Q-5 -102 -10 -98 Q-12 -95 -9 -94 Q-5 -97 0 -96 Q5 -97 9 -94 Q12 -95 10 -98 Q5 -102 0 -99 Z" fill="#fbfaf6" stroke="${bo}" stroke-width=".5"/>
+        <ellipse cx="0" cy="-101.5" rx="2.6" ry="2.2" fill="#e8907c"/>
+        <ellipse cx="-4.6" cy="-107" rx="1.6" ry="1.9" fill="#2a1f1a"/><ellipse cx="4.6" cy="-107" rx="1.6" ry="1.9" fill="#2a1f1a"/><circle cx="-4.1" cy="-107.6" r=".55" fill="#fff"/><circle cx="5.1" cy="-107.6" r=".55" fill="#fff"/>
+        <path d="M-8 -111 q3 -3 6 -1 M8 -111 q-3 -3 -6 -1" stroke="${b}" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+        <path d="M-12 -114 Q-6 -136 12 -128 Q22 -122 21 -110 L15 -114 Z" fill="${r}"/><path d="M-2 -127 Q8 -130 15 -122" stroke="${rf}" stroke-width="1.2" fill="none"/>
+        <rect x="-14" y="-118" width="28" height="6.5" rx="3.2" fill="${b}" stroke="${bo}" stroke-width=".6"/><circle cx="21" cy="-108" r="4" fill="${b}" stroke="${bo}" stroke-width=".6"/></g>
+      <ellipse cx="-35" cy="-70" rx="3.4" ry="1.8" fill="#2fa86a" stroke="#1d6b42" stroke-width=".6"/></g></g>
+      <g class="nj-bulle" style="opacity:0"><rect x="-150" y="-312" width="126" height="40" rx="10" fill="#fffdf6" stroke="#c4122f" stroke-width="1.5"/><path d="M-56 -272 l22 14 l-6 -14 Z" fill="#fffdf6" stroke="#c4122f" stroke-width="1.5"/>
+        <text x="-87" y="-295" text-anchor="middle" font-size="13" font-weight="700" fill="#8f1d24">Ho ho ho !</text><text x="-87" y="-279" text-anchor="middle" font-size="12" fill="#8f1d24">Joyeux Noël !</text></g></g></g>`;
   };
 
   FETES2D["saison:noel"] = {
@@ -114,7 +143,7 @@
       #salon.nj-p6 .bulb,#salon.nj-p6 .twk,#salon.nj-p6 .wave{animation:njFile 3.2s ease-in infinite!important}
       @keyframes njFonde{0%,100%{opacity:.25}50%{opacity:1}}@keyframes njFile{0%,80%,100%{opacity:.3}85%{opacity:1}}
       #salon.nj-off .starglow{opacity:.15}.nj-led{animation:bulb 1.6s steps(1) infinite}#salon.nj-off .nj-led{animation:none;opacity:.25}
-      .nj-rock{transform-box:view-box;transform-origin:856px 602px}.nj-go .nj-rock{animation:njRock 1.6s ease-in-out 5 alternate}
+      .nj-rock{transform-box:view-box;transform-origin:836px 604px}.nj-go .nj-rock{animation:njRock 1.6s ease-in-out 5 alternate}
       .nj-tete{transform-box:fill-box;transform-origin:50% 90%}.nj-go .nj-tete{animation:njTete 2.2s ease-in-out 4 alternate}
       .nj-bras{transform-box:fill-box;transform-origin:80% 0}.nj-go .nj-bras{animation:njSalut .45s ease-in-out 16 alternate}
       .nj-bulle{transition:opacity .4s}
