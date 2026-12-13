@@ -67,12 +67,12 @@
   setTimeout(() => { appliquer(); if (st.mus && st.on) boucle(); }, 800);
 
   // --- dessins ---
-  const boitier = () => `<g ${hsAttrs("fx:puce", 1676, 596, 570, "La puce musicale des guirlandes")}><g transform="translate(1676 604)">
+  const boitier = () => `<g ${hsAttrs("fx:puce", 1676, 596, 570, "La puce musicale des guirlandes")}><g transform="translate(1676 604)"><rect x="-22" y="-30" width="44" height="36" fill="transparent"/>
       <path d="M8 -6 Q40 -14 70 -26" stroke="#1e3a22" stroke-width="1.6" fill="none"/>
       <rect x="-13" y="-17" width="26" height="17" rx="3" fill="#2a2d33" stroke="#555a62"/><circle cx="-5" cy="-9" r="3.4" fill="#d4142a" class="nj-led"/><rect x="2" y="-12" width="7" height="6" rx="1" fill="#e8c15a"/><path d="M3 -3 h5" stroke="#8a8d94"/></g></g>`;
   const pereNoel = () => {
     const r = "#b3121f", b = "#f4f1ea", p = "#f2d2b6";
-    return `<g ${hsAttrs("fx:perenoel", 856, 552, 500, "Le Père Noël animé : appuyer sur son bouton")}><g transform="translate(856 602)"><g class="nj-rock">
+    return `<g ${hsAttrs("fx:perenoel", 856, 552, 500, "Le Père Noël animé : appuyer sur son bouton")}><g transform="translate(856 602)"><rect x="-40" y="-118" width="80" height="124" fill="transparent"/><g class="nj-rock">
       <path d="M-34 0 Q0 10 34 0" stroke="#6b3f22" stroke-width="4" fill="none"/><rect x="-26" y="-34" width="4" height="34" fill="#7a4a2e"/><rect x="22" y="-34" width="4" height="34" fill="#7a4a2e"/>
       <rect x="-28" y="-38" width="56" height="6" rx="2" fill="#8a5632"/><rect x="18" y="-92" width="8" height="58" rx="3" fill="#7a4a2e"/>
       <ellipse cx="0" cy="-54" rx="18" ry="20" fill="${r}"/><rect x="-18" y="-50" width="36" height="5" fill="#1a1414"/><rect x="-4" y="-51" width="8" height="7" fill="#e8c15a"/>
@@ -106,7 +106,7 @@
       @keyframes njRock{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}@keyframes njTete{from{transform:rotate(-12deg)}to{transform:rotate(12deg)}}
       @keyframes njSalut{from{transform:rotate(100deg)}to{transform:rotate(150deg)}}
       @media (prefers-reduced-motion: reduce){.nj-go .nj-rock,.nj-go .nj-tete,.nj-go .nj-bras,.nj-led{animation:none!important}}`,
-    wall: (c) => xmasTreeHere() ? `<g ${hsAttrs("fx:sapin", 1790, 380, 130, "Le sapin : changer l'éclairage des guirlandes")}><rect x="1700" y="140" width="178" height="450" fill="transparent"/></g>` : "",
+    wall: (c) => (setTimeout(appliquer, 0), xmasTreeHere()) ? `<g ${hsAttrs("fx:sapin", 1790, 380, 130, "Le sapin : changer l'éclairage des guirlandes")}><rect x="1700" y="140" width="178" height="450" fill="transparent"/></g>` : "",
     front: (c) => xmasTreeHere() ? boitier() + pereNoel() : ""
   };
 })();
