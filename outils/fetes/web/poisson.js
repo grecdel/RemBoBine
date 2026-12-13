@@ -3,12 +3,13 @@
   const R = (k) => { const x = Math.sin(k * 21.93 + 7.13) * 43758.5453; return x - Math.floor(x); };
   const stage = (c) => c.h < 10 ? "atelier" : c.h < 20 ? "partout" : "soir";
   const COLS = ["#ff9a3c", "#4da3ff", "#ffd36a", "#57d38c", "#ff7ad9", "#a98bff"];
-  const catAt = () => { try { const L = lifeDay(); return L.cat === "sofa" ? [1140, 566] : L.cat === "rug" ? [1790, 704] : null; } catch (_) { return null; } };
+  const catAt = () => { try { const L = lifeDay(); return L.cat === "sofa" ? [1140, 593] : L.cat === "rug" ? [1790, 707] : null; } catch (_) { return null; } };
   const prank = (c) => { const n = (c.profiles || []).filter(Boolean).map(String); return n.length ? n[(c.y + 3) % n.length] : ""; };
 
   // un poisson en papier découpé (bords en zigzag), avec un morceau de scotch
   const fish = (x, y, s, rot, col, tape = true, txt = "") => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><path d="M-16 0 Q-6 -11 8 -7 L10 -9 L12 -5 L14 -3 L16 0 L14 3 L12 5 L10 9 L8 7 Q-6 11 -16 0 Z" fill="${col}"/><path d="M-16 0 L-26 -9 L-23 -3 L-27 0 L-23 3 L-26 9 Z" fill="${col}"/><path d="M-16 0 Q-6 -11 8 -7 Q2 -3 -4 -3" fill="rgba(255,255,255,.22)"/><path d="M-3 -6 Q-1 0 -3 6 M2 -6 Q4 0 2 6" stroke="rgba(0,0,0,.25)" stroke-width="1" fill="none"/><circle cx="8" cy="-1.5" r="2.2" fill="#fff"/><circle cx="8.6" cy="-1.5" r="1.1" fill="#1a1a1a"/><path d="M13 2 q-2 1.5 -4 1" stroke="#1a1a1a" stroke-width=".8" fill="none"/>${txt ? `<text x="-4" y="4.6" text-anchor="middle" font-size="5" font-weight="700" fill="#2a2a2a">${txt}</text>` : ""}${tape ? `<rect x="-5" y="-13" width="9" height="6" fill="rgba(255,255,240,.55)" stroke="rgba(255,255,255,.6)" stroke-width=".4" transform="rotate(-18 0 -10)"/>` : ""}</g>`;
-  const sleepingCat = (x, y) => `<g transform="translate(${x} ${y})"><ellipse rx="30" ry="13" fill="#29272b"/><circle cx="24" cy="-4" r="10" fill="#29272b"/><path d="M18 -12 l3 -8 l4 7 Z M27 -12 l4 -7 l2 8 Z" fill="#29272b"/><path d="M-28 4 q-14 2 -10 -10" stroke="#29272b" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M20 -4 q2 1.5 4 0 M27 -4 q2 1.5 4 0" stroke="#6a6670" stroke-width="1" fill="none"/></g>`;
+  // le chat du salon, endormi (pantin articulé de la page)
+  const sleepingCat = (x, y) => chatHote(x, y, x - 140, x + 140, true);
   const scissors = (x, y, rot) => `<g transform="translate(${x} ${y}) rotate(${rot})"><path d="M0 0 L22 -4 M0 0 L22 4" stroke="#c9ccd6" stroke-width="2.6" stroke-linecap="round"/><circle cx="-6" cy="-4" r="4" fill="none" stroke="#e04a3a" stroke-width="2.4"/><circle cx="-6" cy="4" r="4" fill="none" stroke="#e04a3a" stroke-width="2.4"/></g>`;
   const tape = (x, y) => `<g transform="translate(${x} ${y})"><path d="M-12 0 L-10 -10 L12 -10 L14 0 Z" fill="#4a4a52"/><circle cx="0" cy="-10" r="7" fill="#e8e2d0"/><circle cx="0" cy="-10" r="3" fill="#4a4a52"/><path d="M7 -10 L14 -5" stroke="rgba(255,255,240,.7)" stroke-width="2"/></g>`;
   const sheet = (x, y, w, h, rot, col, cut) => `<g transform="translate(${x} ${y}) rotate(${rot})"><path d="M${-w / 2} ${-h / 2} h${w} v${h} h${-w} Z" fill="${col}"/>${cut ? `<path d="M${-w / 2 + 6} ${-h / 2 + 4} q8 -4 14 0 l4 -3 l0 6 l-4 -3 q-6 4 -14 0" fill="rgba(0,0,0,.25)"/>` : ""}</g>`;
@@ -103,7 +104,7 @@
         o += `<g transform="translate(1592 640) rotate(-5)"><rect x="-24" y="-8" width="48" height="16" rx="1.2" fill="#fbf8f0" stroke="#d8d0c0" stroke-width=".5"/><text y="-1" text-anchor="middle" font-size="5" font-style="italic" fill="#3a5a8a">Regarde dans</text><text y="5" text-anchor="middle" font-size="5" font-style="italic" fill="#3a5a8a">ton dos ! ><(((°></text></g>`;
       }
       // et sur le dos du chat (il ne s'est rendu compte de rien)
-      if (st !== "atelier") { const at = cat || [1790, 704]; if (!cat) o += sleepingCat(at[0], at[1]); o += fish(at[0] - 4, at[1] - 12, .85, -8, COLS[0], true); }
+      if (st !== "atelier") { const at = cat || [1790, 707]; if (!cat) o += sleepingCat(at[0], at[1]); o += fish(at[0] - 4, at[1] - 12, .85, -8, COLS[0], true); }
       return o;
     },
   };

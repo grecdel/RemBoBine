@@ -3,7 +3,7 @@
   const R = (k) => { const x = Math.sin(k * 33.71 + 2.77) * 43758.5453; return x - Math.floor(x); };
   const stage = (c) => c.h < 12 ? "matin" : c.h < 18 ? "jour" : "soir";
   const RED = "#c4122f", RED2 = "#e8334f", PINK = "#ff8fb1", PINK2 = "#ffc1d3";
-  const catAt = () => { try { const L = lifeDay(); return L.cat === "sofa" ? [1140, 566] : L.cat === "rug" ? [1790, 704] : null; } catch (_) { return null; } };
+  const catAt = () => { try { const L = lifeDay(); return L.cat === "sofa" ? [1140, 593] : L.cat === "rug" ? [1790, 707] : null; } catch (_) { return null; } };
   const pair = (c) => { const n = (c.profiles || []).filter(Boolean).map(String); return n.length >= 2 ? [n[1], n[0]] : n.length === 1 ? ["", n[0]] : ["", ""]; };
 
   const heart = (x, y, s, col, extra = "") => `<path d="M${x} ${y + s * .9} C${x - s * 1.4} ${y - s * .1} ${x - s * .8} ${y - s * 1.1} ${x} ${y - s * .35} C${x + s * .8} ${y - s * 1.1} ${x + s * 1.4} ${y - s * .1} ${x} ${y + s * .9} Z" fill="${col}" ${extra}/>`;
