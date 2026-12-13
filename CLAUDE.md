@@ -29,7 +29,7 @@ Il tourne sur PC (Linux, Windows), Raspberry Pi (Rembobine OS), téléphone et T
 
 ```bash
 # reconstruire la 2D après avoir modifié une part (toutes les parts actuelles) :
-python3 outils/fetes/tools/build_web.py --only _calendrier.js,_resumes.js,nat.js,nouvelan.js,galette.js,chandeleur.js,valentin.js,poisson.js,vendredi13.js,monde.js,halloween_plus.js,stpatrick.js,paques.js,muguet.js,musique.js,quatorze.js,souvenir.js,asie.js
+python3 outils/fetes/tools/build_web.py --only _calendrier.js,_resumes.js,nat.js,nouvelan.js,galette.js,chandeleur.js,valentin.js,poisson.js,vendredi13.js,monde.js,halloween_plus.js,stpatrick.js,paques.js,muguet.js,musique.js,quatorze.js,souvenir.js,asie.js,noel_jouets.js
 
 # captures 2D à une date donnée (sans erreur = "sans erreur" affiché) ; --cfg = réglages de départ (pays, cases cochées) :
 node outils/fetes/tools/shot2d.js web/index.html /tmp/cap "2026-12-24T21:00:00|noel" "2026-10-31T22:00:00|hallo"
