@@ -27,7 +27,7 @@ const check = (cond, what) => { if (cond) ok++; else { ko++; console.log("ÉCHEC
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const get = (p) => new Promise((resolve) => http.get({ host: "127.0.0.1", port: PORT, path: p }, (r) => { const c = []; r.on("data", (d) => c.push(d)); r.on("end", () => resolve(JSON.parse(Buffer.concat(c)))); }));
 
-// un petit client WebSocket (masqué, comme un navigateur ou Godot)
+// un petit client WebSocket (masqué, comme un navigateur)
 function ws(p, host = "127.0.0.1") {
   return new Promise((resolve) => {
     const s = net.connect(PORT, host), key = crypto.randomBytes(16).toString("base64"), msgs = [];
@@ -56,8 +56,8 @@ function ws(p, host = "127.0.0.1") {
 const kinds = (c) => c.msgs.map((m) => String.fromCharCode(m[0]));
 function lastPixel(c) {
   const v = c.msgs.filter((m) => m[0] === 86).pop(); if (!v) return null;
-  const w = v.readUInt16LE(1), h = v.readUInt16LE(3), px = zlib.inflateSync(v.slice(9)), q = px.readUInt16LE(2 * ((h >> 1) * w + (w >> 1)));
-  return [((q >> 11) & 31) << 3, ((q >> 5) & 63) << 2, (q & 31) << 3];
+  const w = v.readUInt16LE(1), h = v.readUInt16LE(3), px = zlib.inflateSync(v.slice(9)), o = 3 * ((h >> 1) * w + (w >> 1));
+  return [px[o], px[o + 1], px[o + 2]];
 }
 
 (async () => {

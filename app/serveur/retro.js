@@ -4,7 +4,7 @@
 //
 //   WebSocket /api/retro/flux?id=<jeu>   (mêmes règles d'accès que le reste de l'API : la TV elle-même ou un appareil relié)
 //   serveur → écran (binaire) : « I » + JSON {w, h, fps, rate, coeur} ; « V » + largeur, hauteur (u16) + taille (u32)
-//     + pixels RGB565 compressés (zlib) ; « A » + son 16 bits stéréo ; « E » + texte (erreur) ; « F » (fin)
+//     + pixels RGB 8 bits par couleur (3 octets par pixel), compressés (zlib) ; « A » + son 16 bits stéréo ; « E » + texte (erreur) ; « F » (fin)
 //   écran → serveur : 3 octets « K » + u16 (touches de la manette 1) ou « P » + 1/0 (pause / reprise)
 //   GET /api/retro?sys=<console> : ce que cette machine sait faire tourner (cœur trouvé ou non)
 //
@@ -118,7 +118,10 @@ function createRetro(o = {}) {
         else if (t === "V") {
           // (une seule image en attente : si l'écran ne suit pas, on saute des images plutôt que de prendre du retard)
           if (sock.writableLength > 600000) continue;
-          const z = zlib.deflateSync(m.slice(4), { level: 1 }), h = Buffer.alloc(9); h[0] = 86; m.copy(h, 1, 0, 4); h.writeUInt32LE(m.length - 4, 5);
+          // (RGB565 de l'hôte → RGB 3 octets : un format que tout écran lit pareil ; zlib le resserre)
+          const np = (m.length - 4) >> 1, rgb = Buffer.allocUnsafe(np * 3);
+          for (let i = 0, j = 0; i < np; i++, j += 3) { const q = m[4 + 2 * i] | (m[5 + 2 * i] << 8), r = q >> 11, g = (q >> 5) & 63, b = q & 31; rgb[j] = (r << 3) | (r >> 2); rgb[j + 1] = (g << 2) | (g >> 4); rgb[j + 2] = (b << 3) | (b >> 2); }
+          const z = zlib.deflateSync(rgb, { level: 1 }), h = Buffer.alloc(9); h[0] = 86; m.copy(h, 1, 0, 4); h.writeUInt32LE(rgb.length, 5);
           wsSend(sock, Buffer.concat([h, z]));
         } else if (t === "A") { if (sock.writableLength < 1200000) wsSend(sock, Buffer.concat([Buffer.from("A"), m])); }
         else if (t === "E") fail(String(m));
