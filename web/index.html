@@ -17645,7 +17645,30 @@ FETES2D["saison:halloween"] = (() => {
         + rr(X - 3, Z + 9, 8, 6, 0.12, "#fbfbf8", "", 2.4) + (() => { const [x, y] = P(X - 3, Z + 9); return `<text x="${n1(x - 1.4)}" y="${n1(y - .8)}" font-size="4" font-weight="700" fill="#222" font-family="sans-serif">${n}</text>`; })();
       const [bx0, by0] = P(-124, 70), [bx1] = P(-84, 70), [tx0, ty0] = P(-124, 36), [tx1] = P(-84, 36), hb = 12;
       let dansBoite = ""; for (let k = 0; k < 9; k++) { const c = [[R, Rt], [Y, Yt], [Bl, Blt], [W, Wt], [G, Gt]][k % 5]; dansBoite += cube(-118 + (k % 5) * 7.5, 48 + Math.floor(k / 5) * 9, 5, 2, 4, c[0], c[1], false); }
-      return g(poly([[tx0, ty0], [tx1, ty0], [tx1 + 3, ty0 - 34], [tx0 - 1, ty0 - 36]], Bl) + poly([[tx0 + 4, ty0 - 6], [tx1 - 3, ty0 - 6], [tx1 - 1, ty0 - 30], [tx0 + 2, ty0 - 31]], "#a8d8f0")
+      // le vrac : des dizaines de petites briques de couleurs et tailles variées, en petits tas et dispersées, certaines
+      // retournées (tubes du dessous visibles), quelques-unes au bord de la table, deux tombées sur le tapis
+      const VC = [[R, Rt, "#9a2a24"], [Y, Yt, "#b8902a"], [Bl, Blt, "#28508a"], [W, Wt, "#b8b8b2"], [G, Gt, "#2e7038"], ["#2c2c30", "#4a4a50", "#18181a"], ["#e8822a", "#f6a458", "#a85a1a"], ["#9a9aa2", "#bcbcc4", "#6a6a72"]];
+      const TL = [[4, 2], [4, 4], [8, 4], [8, 2], [12, 4], [4, 2], [8, 4], [6, 2]];
+      const ret = (X, Z, w, d, h, c) => { const a = P(X - w / 2, Z + d / 2), b = P(X + w / 2, Z + d / 2), q = P(X + w / 2, Z - d / 2), e = P(X - w / 2, Z - d / 2), m = 0.55;
+        return om(X, Z + d / 2, w * 0.75, 0.3) + poly([a, b, up([b], h)[0], up([a], h)[0]], c[0]) + poly(up([a, b, q, e], h), c[1]) + poly(up([P(X - w / 2 + m, Z + d / 2 - m), P(X + w / 2 - m, Z + d / 2 - m), P(X + w / 2 - m, Z - d / 2 + m), P(X - w / 2 + m, Z - d / 2 + m)], h), c[2])
+          + (d > 2 && w > 4 ? Array.from({ length: Math.round(w / 4) - 1 }, (_, i) => { const [x, y] = P(X - w / 2 + 4 + i * 4, Z); return `<ellipse cx="${n1(x)}" cy="${n1(y - h)}" rx=".85" ry=".36" fill="${c[1]}"/><ellipse cx="${n1(x)}" cy="${n1(y - h)}" rx=".45" ry=".2" fill="${c[2]}"/>`; }).join("") : ""); };
+      const occupe = [[-128, 30, -80, 74], [-72, 70, -12, 114], [-6, 36, 58, 104], [64, 36, 114, 94], [-108, 108, -40, 128], [-24, 114, 40, 140], [54, 118, 70, 130], [76, 106, 92, 118]];
+      const vrac = [], pris = [];
+      const pose = (X, Z, k, dy = 0, tas = false) => { const [w0, d0] = TL[Math.floor(rn(k * 3.1) * TL.length)], tourne = rn(k * 5.3) < 0.5, w = tourne && d0 > 2 ? d0 : w0, d = tourne && d0 > 2 ? w0 : d0;
+        const c = VC[Math.floor(rn(k * 7.7) * VC.length)], h = rn(k * 2.9) < 0.15 ? 1.2 : 3.2, dos = rn(k * 9.1) < 0.2;
+        let s = dos ? ret(X, Z, w, d, h, c) : brique(X, Z, w, d, h, c[0], c[1]);
+        if (tas && rn(k * 4.4) < 0.35 && !dos) { const c2 = VC[Math.floor(rn(k * 8.3) * VC.length)]; s += `<g transform="translate(0 -${h})">${brique(X + (rn(k) < 0.5 ? -2 : 2), Z, 4, d, 3.2, c2[0], c2[1]).replace(/<ellipse cx="[^"]*" cy="[^"]*" rx="[^"]*" ry="[^"]*" fill="rgba\(0,0,0,[^)]*\)"\/>/, "")}</g>`; }
+        vrac.push([Z + dy, dy ? `<g transform="translate(0 ${dy})">${s}</g>` : s]); pris.push([X, Z]); };
+      const libre = (X, Z, r) => !occupe.some(([x0, z0, x1, z1]) => X > x0 - 3 && X < x1 + 3 && Z > z0 - 2 && Z < z1 + 2) && !pris.some(([x, z]) => Math.abs(x - X) < r && Math.abs(z - Z) < r * 0.6);
+      let k = 1;
+      [[-136, 92], [-56, 136], [74, 136], [124, 104], [-34, 44], [20, 109], [118, 132], [-136, 124]].forEach(([cx, cz], t) => {
+        for (let i = 0, n = 0; i < 30 && n < 6; i++, k++) { const X = cx + (rn(k * 1.7) - 0.5) * 18, Z = cz + (rn(k * 2.3) - 0.5) * 10; if (Z > 143 || Math.abs(X) > 144 || !libre(X, Z, 5)) continue; pose(X, Z, k, 0, true); n++; } });
+      for (let i = 0, n = 0; i < 300 && n < 24; i++, k++) { const X = -140 + rn(k * 1.3) * 278, Z = 32 + rn(k * 6.1) * 110; if (!libre(X, Z, 8)) continue; pose(X, Z, k); n++; }
+      [[-142, 141], [-88, 142], [26, 143], [104, 142], [140, 120]].forEach(([X, Z], i) => pose(X, Z, 500 + i));   // au bord de la table
+      [[-70, 140], [52, 141]].forEach(([X, Z], i) => pose(X, Z, 600 + i, 46));                                   // tombées sur le tapis
+      vrac.sort((u, v) => u[0] - v[0]);
+      const vracA = vrac.filter((v) => v[0] < 100).map((v) => v[1]).join(""), vracB = vrac.filter((v) => v[0] >= 100).map((v) => v[1]).join("");
+      return g(vracA + poly([[tx0, ty0], [tx1, ty0], [tx1 + 3, ty0 - 34], [tx0 - 1, ty0 - 36]], Bl) + poly([[tx0 + 4, ty0 - 6], [tx1 - 3, ty0 - 6], [tx1 - 1, ty0 - 30], [tx0 + 2, ty0 - 31]], "#a8d8f0")
         + poly([[tx0 + 10, ty0 - 12], [tx0 + 24, ty0 - 12], [tx0 + 24, ty0 - 21], [tx0 + 17, ty0 - 27], [tx0 + 10, ty0 - 21]], R) + `<rect x="${n1(tx0 + 15)}" y="${n1(ty0 - 18)}" width="4" height="6" fill="#7a4a2a"/><rect x="${n1(tx0 + 4)}" y="${n1(ty0 - 12)}" width="${n1(tx1 - tx0 - 7)}" height="6" fill="${G}"/><rect x="${n1(tx0 + 4)}" y="${n1(ty0 - 34)}" width="16" height="3" fill="${Y}"/>`
         + om(-104, 70, 24) + poly([P(-124, 36), P(-84, 36), P(-84, 70), P(-124, 70)].map(([a, b]) => [a, b - hb]), "#2a5a98") + dansBoite.replace(/<path/g, `<path transform="translate(0 -${hb - 3})"`) + `<rect x="${n1(bx0)}" y="${n1(by0 - hb)}" width="${n1(bx1 - bx0)}" height="${hb}" fill="${Bl}"/><path d="M${n1(bx0 + 4)} ${n1(by0 - hb / 2)} h${n1(bx1 - bx0 - 8)}" stroke="${Y}" stroke-width="2.4"/><rect x="${n1(bx0 + 4)}" y="${n1(by0 - 3.5)}" width="8" height="2.2" fill="${R}"/>`
         + plat(-42, 92, 54, 38, -0.05, "#fbf9f4", 0.6) + rr(-42, 92, 1.2, 38, -0.05, "rgba(0,0,0,.15)", "", 0.6) + `<g transform="translate(0 -.6)">${rr(-56, 86, 14, 9, -0.05, "#e8f0f8", 'stroke="#c8d0dc" stroke-width=".3"')}${cube(-57, 88, 7, 2, 3, R, Rt, false)}${ln([P(-48, 92), P(-36, 92)], "#555", 0.6)}${ln([P(-38, 90), P(-36, 92), P(-38, 94)], "#555", 0.6)}${rr(-27, 90, 16, 12, -0.05, "#e8f0f8", 'stroke="#c8d0dc" stroke-width=".3"')}${cube(-29, 93, 9, 2.6, 4, R, Rt, false)}${cube(-24, 92, 4, 2.6, 3, W, Wt, false)}`
@@ -17654,7 +17677,7 @@ FETES2D["saison:halloween"] = (() => {
         + sachet(78, 52, 3, [[R, Rt], [W, Wt], [Y, Yt], [R, Rt], [Bl, Blt]]) + sachet(100, 78, 4, [[Bl, Blt], [W, Wt], [G, Gt], [Y, Yt]])
         + [[-100, 112, R, Rt], [-84, 120, Y, Yt], [-68, 112, Bl, Blt], [-52, 122, W, Wt]].map(([X, Z, c, t], q) => [0, 1, 2, 3, 4, 5].map((k) => brique(X + (k % 3) * 5 - 5 + rn(k + q * 7) * 2, Z + Math.floor(k / 3) * 4, 4, 2, 2.6, c, t)).join("") + brique(X, Z + 1, 4, 2, 2.6, c, t)).join("")
         + brique(-14, 122, 8, 4, 3.2, R, Rt) + brique(4, 128, 4, 4, 3.2, Y, Yt) + brique(18, 118, 8, 4, 1.2, Bl, Blt) + brique(34, 130, 4, 2, 3.2, W, Wt) + brique(84, 112, 8, 4, 3.2, G, Gt) + brique(-20, 136, 4, 4, 1.2, R, Rt)
-        + om(62, 124, 6) + (() => { const a = P(58, 126), b = P(66, 126), c = P(66, 122), e = P(58, 122); return poly([a, b, up([b], 3.2)[0], up([a], 3.2)[0]], Y) + poly(up([a, b, c, e], 3.2), "#c8a030") + poly(up([P(58.6, 125.4), P(65.4, 125.4), P(65.4, 122.6), P(58.6, 122.6)], 3.2), "#9a7a20") + [59.9, 62, 64.1].map((X) => { const [x, y] = P(X, 124); return `<ellipse cx="${n1(x)}" cy="${n1(y - 3.2)}" rx="1" ry=".42" fill="${Y}"/><ellipse cx="${n1(x)}" cy="${n1(y - 3.2)}" rx=".55" ry=".24" fill="#9a7a20"/>`; }).join(""); })());
+        + om(62, 124, 6) + (() => { const a = P(58, 126), b = P(66, 126), c = P(66, 122), e = P(58, 122); return poly([a, b, up([b], 3.2)[0], up([a], 3.2)[0]], Y) + poly(up([a, b, c, e], 3.2), "#c8a030") + poly(up([P(58.6, 125.4), P(65.4, 125.4), P(65.4, 122.6), P(58.6, 122.6)], 3.2), "#9a7a20") + [59.9, 62, 64.1].map((X) => { const [x, y] = P(X, 124); return `<ellipse cx="${n1(x)}" cy="${n1(y - 3.2)}" rx="1" ry=".42" fill="${Y}"/><ellipse cx="${n1(x)}" cy="${n1(y - 3.2)}" rx=".55" ry=".24" fill="#9a7a20"/>`; }).join(""); })() + vracB);
     }
     if (id === "rpg") {
       // jeu de rôle : écran du meneur dressé, feuilles de personnage, crayons, dés polyédriques, carte de donjon, figurines
