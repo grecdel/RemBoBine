@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fabrique de minuscules « jeux » de test, un par console, écrits à la main (aucun jeu du commerce).
 Chacun peint l'écran d'une couleur connue : si l'émulateur affiche cette couleur, il a bien démarré et exécuté le programme.
-   python3 outils/emulateurs/roms_test.py <dossier>   → nes, snes, gb, gba, md, sms, a26 (+ couleur attendue dans attendu.json)"""
+   python3 outils/emulateurs/roms_test.py <dossier>   → nes, snes, gb, gba, md, sms, a26, anime.nes (+ couleur attendue dans attendu.json)"""
 import json, os, struct, sys
 
 out = sys.argv[1] if len(sys.argv) > 1 else "roms_test"
@@ -25,6 +25,28 @@ code = bytes([0x78, 0xD8, 0xA2, 0xFF, 0x9A,                      # SEI, CLD, pil
 prg[0:len(code)] = code
 prg[0x3FFA:0x4000] = struct.pack("<HHH", 0xC000, 0xC000, 0xC000)
 save("test.nes", b"NES\x1a" + bytes([1, 1, 0, 0]) + bytes(8) + prg + bytes(8192), "rouge")
+
+# --- NES animé (jeu en flux) : le fond change de couleur (8 teintes, du bleu à l'olive) toutes les 16 images, devient vert tant que A est appuyé,
+#     et une note continue sort du premier canal carré (image qui bouge, touche qui répond, son) ---
+prg2 = bytearray(16384)
+code2 = bytes([0x78, 0xD8, 0xA2, 0xFF, 0x9A,
+               0x2C, 0x02, 0x20, 0x10, 0xFB, 0x2C, 0x02, 0x20, 0x10, 0xFB,   # attendre 2 retours de balayage
+               0xA9, 0x01, 0x8D, 0x15, 0x40,                              # son : canal carré 1 allumé
+               0xA9, 0xBF, 0x8D, 0x00, 0x40, 0xA9, 0xFD, 0x8D, 0x02, 0x40, 0xA9, 0x00, 0x8D, 0x03, 0x40,   # volume fixe, note ≈ 440 Hz
+               0xA9, 0x08, 0x8D, 0x01, 0x20,                              # afficher le fond
+               0x2C, 0x02, 0x20, 0x10, 0xFB,                              # boucle : attendre le retour de balayage
+               0xE6, 0x00,                                                # compteur d'images
+               0xA9, 0x01, 0x8D, 0x16, 0x40, 0xA9, 0x00, 0x8D, 0x16, 0x40, # lire la manette
+               0xAD, 0x16, 0x40, 0x29, 0x01, 0xD0, 0x0D,                  # A appuyé ? → vert
+               0xA5, 0x00, 0x4A, 0x4A, 0x4A, 0x4A, 0x29, 0x07, 0x18, 0x69, 0x11, 0xD0, 0x02,   # couleur qui change
+               0xA9, 0x2A,                                                # vert
+               0xAA, 0xA9, 0x3F, 0x8D, 0x06, 0x20, 0xA9, 0x00, 0x8D, 0x06, 0x20, 0x8E, 0x07, 0x20,   # palette $3F00
+               0xA9, 0x00, 0x8D, 0x06, 0x20, 0x8D, 0x06, 0x20, 0x8D, 0x05, 0x20, 0x8D, 0x05, 0x20,
+               0x4C, 0x28, 0xC0])
+assert code2[0x28:0x2B] == bytes([0x2C, 0x02, 0x20]) and code2[0x3E] == 0xD0 and code2[0x4D] == 0xA9 and code2[0x4F] == 0xAA
+prg2[0:len(code2)] = code2
+prg2[0x3FFA:0x4000] = struct.pack("<HHH", 0xC000, 0xC000, 0xC000)
+save("anime.nes", b"NES\x1a" + bytes([1, 1, 0, 0]) + bytes(8) + prg2 + bytes(8192), "couleur qui change ; vert avec A ; une note")
 
 # --- Game Boy : palette de fond tout en noir (BGP = $FF), l'écran est allumé par défaut ---
 gb = bytearray(32768)
