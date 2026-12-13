@@ -17486,20 +17486,49 @@ FETES2D["saison:halloween"] = (() => {
     { id: "knit", label: "un tricot en cours", say: "Une écharpe qui ne sera jamais finie à temps pour l'hiver." },
     { id: "gaming", label: "une manette et des chips", say: "La manette est encore chaude. Encore une nuit blanche ?" },
     { id: "flowers", label: "un bouquet et le courrier", say: "Des fleurs fraîches, une facture, et une carte postale sans signature." },
-    { id: "breakfast", label: "un petit-déjeuner", say: "Un croissant entamé et un café qui refroidit." }
+    { id: "breakfast", label: "un petit-déjeuner", say: "Un croissant entamé et un café qui refroidit." },
+    { id: "wargame", label: "une bataille de figurines", say: "Deux escouades dans les ruines. Les rouges ont avancé de six pouces… mesuré deux fois." },
+    { id: "rpg", label: "une partie de jeu de rôle", say: "L'écran du meneur, des fiches raturées, un d20 tombé sur 1. Quelqu'un a dû mal finir." },
+    { id: "paint", label: "un atelier de peinture de figurines", say: "Une figurine à moitié peinte sous la petite lampe. Le pinceau trempe encore." },
+    { id: "vinyl", label: "des vinyles et un casque", say: "Un disque sorti de sa pochette, le casque posé à côté. La face B, sûrement." },
+    { id: "photos", label: "un album de photos en cours", say: "Des photos de vacances, de la colle, des ciseaux… l'album n'est pas encore fini." },
+    { id: "sketch", label: "un carnet de croquis", say: "Un croquis de la fenêtre du salon, presque fini. Le crayon est taillé jusqu'au bout." },
+    { id: "chess", label: "une partie d'échecs", say: "Une partie d'échecs en cours. Les blancs viennent de jouer… à toi ?" },
+    { id: "cuttings", label: "des boutures dans des bocaux", say: "Trois boutures dans des bocaux d'eau. Les racines poussent, doucement." },
+    { id: "bricks", label: "un jeu de briques en cours de montage", say: "Une petite maison en briques à moitié montée, la notice ouverte page 12. Il reste deux sachets à ouvrir." }
   ];
   const LIFE_EXTRA = [["jacket", "une veste jetée sur l'accoudoir"], ["blanket", "un plaid en boule"], ["slippers", "des chaussons"], ["none", ""]];
+  // la scène de la table basse change chaque jour (même scène toute la journée, jamais celle de la veille), selon
+  // le profil : tirage dont la graine est la date et le prénom du profil.
+  const LIFE_T0 = Date.UTC(2024, 0, 1) / 864e5, lifeMemo = {};
+  function lifeHash(s, n, k) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+    h = Math.imul(h ^ n, 16777619); h = Math.imul(h ^ k, 16777619);
+    h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); h ^= h >>> 15;
+    return h >>> 0;
+  }
+  function lifePick(d, who) {
+    const n = Math.max(0, Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5 - LIFE_T0)), key = n + "|" + who;
+    if (lifeMemo[key]) return lifeMemo[key];
+    let i = lifeHash(who, 0, 1) % LIFE.length;
+    for (let k = 1; k <= n; k++) i = (i + 1 + lifeHash(who, k, 1) % (LIFE.length - 1)) % LIFE.length;
+    return (lifeMemo[key] = { id: LIFE[i].id, extra: LIFE_EXTRA[lifeHash(who, n, 2) % LIFE_EXTRA.length][0] });
+  }
+  const lifeWho = () => { try { const pr = profile(); return pr ? String(pr.name || "").replace(/[^\p{L}\p{N} '-]/gu, "").trim().slice(0, 40) : ""; } catch (_) { return ""; } };
   function lifeNow() {
-    const b = brData(), L = (b.life ??= {});
-    if (!state.lifeSeen || !LIFE.some(x => x.id === L.id)) {
-      state.lifeSeen = true; L.prev = L.id; const pool = LIFE.filter(x => x.id !== L.id); L.id = pool[Math.floor(Math.random() * pool.length)].id; L.extra = LIFE_EXTRA[Math.floor(Math.random() * LIFE_EXTRA.length)][0]; L.t = Date.now(); saveAll();
-    }
+    const b = brData(), L = (b.life ??= {}), t = lifePick(new Date(), lifeWho()), d = dayKey();
+    if (L.id !== t.id || L.extra !== t.extra || L.day0 !== d) { L.prev = L.day0 === d ? L.prev : L.id; L.id = t.id; L.extra = t.extra; L.day0 = d; L.t = Date.now(); saveAll(); }
     return { scene: LIFE.find(x => x.id === L.id), extra: L.extra };
   }
   // (chaque objet posé à plat sur le plateau a sa petite ombre de contact : [x, demi-largeur])
   const LIFE_OMBRES = { apero: [[42, 10], [2, 8], [19, 7], [-50, 31]], tea: [[-50, 20], [-1, 10], [44, 30]], pizza: [[-38, 38], [38, 9]], work: [[-18, 34], [42, 21], [-73, 8]],
     game: [[0, 58], [70, 5], [82, 5]], puzzle: [[0, 66], [90, 16]], knit: [[-46, 13], [-20, 10], [36, 36]], gaming: [[-4, 26], [-64, 20], [52, 13], [76, 15]],
-    flowers: [[0, 10], [48, 18]], breakfast: [[-40, 31], [9, 10], [59, 26]] };
+    flowers: [[0, 10], [48, 18]], breakfast: [[-40, 31], [9, 10], [59, 26]],
+    wargame: [[-58, 22], [-20, 18], [36, 18], [0, 22], [74, 12], [92, 6]], rpg: [[-56, 30], [12, 20], [50, 16], [88, 13]],
+    paint: [[-80, 12], [-30, 22], [6, 8], [44, 22], [78, 8], [96, 6]], vinyl: [[-52, 30], [6, 28], [62, 22]],
+    photos: [[-6, 46], [62, 14], [84, 8]], sketch: [[-10, 40], [48, 14], [78, 10]], chess: [[-8, 52], [70, 12]], cuttings: [[-46, 10], [-12, 10], [22, 10], [66, 14]],
+    bricks: [[-66, 24], [-22, 22], [16, 22], [56, 18], [86, 10]] };
   function lifeSvg(id) {
     const g = (s) => `<g aria-hidden="true">${(LIFE_OMBRES[id] || []).map(([x, rx]) => `<ellipse cx="${x}" cy="-3" rx="${rx}" ry="3" fill="rgba(0,0,0,.3)"/>`).join("")}${s}</g>`;
     if (id === "apero") return g(`<rect x="34" y="-64" width="16" height="58" rx="5" fill="#2c5a34"/><rect x="38" y="-82" width="8" height="20" fill="#2c5a34"/><path d="M-6 -30 h16 l-3 24 h-10 Z" fill="rgba(220,235,245,.7)"/><rect x="-4" y="-18" width="12" height="10" fill="#b8423a"/><path d="M12 -26 h14 l-3 20 h-8 Z" fill="rgba(220,235,245,.7)"/><ellipse cx="-50" cy="-8" rx="30" ry="9" fill="#dcd2c0"/>${[-64, -56, -48, -40].map((x, i) => `<ellipse cx="${x}" cy="${-14 - (i % 2) * 3}" rx="6" ry="3" fill="#f0c75a"/>`).join("")}`);
@@ -17518,6 +17547,44 @@ FETES2D["saison:halloween"] = (() => {
       <path d="M64 -6 a12 9 0 0 1 24 0" fill="none" stroke="#26262a" stroke-width="5"/><ellipse cx="64" cy="-5" rx="4" ry="2.4" fill="#3a3a40"/><ellipse cx="88" cy="-5" rx="4" ry="2.4" fill="#3a3a40"/>`);
     if (id === "flowers") return g(`<path d="M-8 -6 L-12 -40 L12 -40 L8 -6 Z" fill="rgba(180,215,230,.75)"/>${[[-22, -58, "#f06a8a"], [-6, -66, "#ffd25a"], [10, -60, "#b46ee0"], [22, -52, "#ff8a3a"], [0, -52, "#f4f4f4"]].map(([x, y, c]) => `<line x1="0" y1="-38" x2="${x}" y2="${y}" stroke="#3a7a3a" stroke-width="2"/><circle cx="${x}" cy="${y}" r="7" fill="${c}"/>`).join("")}<rect x="30" y="-12" width="34" height="8" fill="#f2efe6"/><rect x="34" y="-16" width="30" height="5" fill="#e8e2d0" transform="rotate(-6 49 -13)"/>`);
     if (id === "breakfast") return g(`<ellipse cx="-40" cy="-8" rx="30" ry="8" fill="#f2efe8"/><path d="M-60 -10 Q-40 -30 -20 -10 Z" fill="#d79a3c"/><rect x="0" y="-22" width="18" height="16" rx="3" fill="#ece6dc"/><rect x="34" y="-10" width="50" height="6" fill="#dcdad2"/><path d="M38 -8 h40" stroke="#555" stroke-width="1"/>`);
+    if (id === "wargame") return g(`<path d="M-80 -6 L-74 -40 L-66 -34 L-62 -48 L-54 -30 L-48 -36 L-38 -6 Z" fill="#8a8a8e"/><path d="M-70 -14 h10 v-8 h-10 Z M-56 -18 h8 v-8 h-8 Z" fill="#55555b"/><path d="M-74 -40 L-66 -34 L-62 -48" stroke="#b4b4b8" stroke-width="1.5" fill="none"/>
+      ${[-32, -22, -12].map((x, i) => `<ellipse cx="${x}" cy="-5" rx="4" ry="1.6" fill="#2a2a2e"/><rect x="${x - 2.5}" y="${-16 + i % 2}" width="5" height="10" rx="1.5" fill="#3a6ec0"/><circle cx="${x}" cy="${-18 + i % 2}" r="2.6" fill="#5a8ad8"/>`).join("")}
+      ${[26, 36, 46].map((x, i) => `<ellipse cx="${x}" cy="-5" rx="4" ry="1.6" fill="#2a2a2e"/><rect x="${x - 2.5}" y="${-16 + (i + 1) % 2}" width="5" height="10" rx="1.5" fill="#b8342a"/><circle cx="${x}" cy="${-18 + (i + 1) % 2}" r="2.6" fill="#d8584a"/>`).join("")}
+      <ellipse cx="4" cy="-5" rx="16" ry="4" fill="rgba(255,150,40,.45)" stroke="#e08a2a" stroke-width="1"/><path d="M-10 -9 L60 -9" stroke="#f0d040" stroke-width="2" stroke-dasharray="3 2"/><rect x="62" y="-16" width="16" height="12" rx="3" fill="#f0c020"/><circle cx="70" cy="-10" r="3" fill="#2a2a2e"/>
+      <rect x="86" y="-10" width="7" height="7" rx="1" fill="#f4f1ea"/><rect x="95" y="-9" width="7" height="7" rx="1" fill="#d8584a"/>`);
+    if (id === "rpg") return g(`<path d="M-84 -6 L-80 -44 L-60 -48 L-58 -6 Z" fill="#5a3a6a"/><path d="M-58 -6 L-60 -48 L-36 -48 L-34 -6 Z" fill="#6a4a7a"/><path d="M-34 -6 L-36 -48 L-14 -44 L-12 -6 Z" fill="#5a3a6a"/><path d="M-54 -22 q6 -10 12 0 q6 -10 12 0" stroke="#e8d8a0" stroke-width="1.5" fill="none"/><circle cx="-24" cy="-30" r="5" fill="none" stroke="#e8d8a0" stroke-width="1.2"/>
+      <path d="M-2 -6 L4 -14 L34 -14 L28 -6 Z" fill="#f2efe6"/><path d="M6 -4 L12 -12 L38 -12 L32 -4 Z" fill="#ece6d4"/><path d="M12 -8 h18 M14 -10 h14" stroke="#8a8a8a" stroke-width=".8"/><path d="M8 -16 L34 -20" stroke="#e0b030" stroke-width="2"/>
+      <path d="M44 -4 l5 -9 l5 9 Z" fill="#3a9a5a"/><rect x="56" y="-11" width="7" height="7" rx="1" fill="#e04a3a"/><path d="M66 -4 l3 -10 l6 -1 l3 6 l-4 5 Z" fill="#7a4ad0"/><circle cx="74" cy="-12" r="1" fill="#fff"/>
+      <ellipse cx="88" cy="-6" rx="12" ry="4" fill="#d8cfc0"/>${[82, 87, 92].map((x) => `<path d="M${x} -9 q3 -4 6 0" stroke="#b07a3a" stroke-width="2" fill="none"/>`).join("")}`);
+    if (id === "paint") return g(`<ellipse cx="-80" cy="-5" rx="9" ry="3" fill="#3a3a40"/><path d="M-80 -6 L-86 -34 L-74 -48" stroke="#3a3a40" stroke-width="3" fill="none"/><path d="M-80 -52 L-66 -44 L-70 -40 Z" fill="#4a4a52"/><ellipse cx="-68" cy="-42" rx="14" ry="9" fill="rgba(255,230,170,.35)"/><circle cx="-69" cy="-43" r="3" fill="#fff4d0"/>
+      ${["#c83a3a", "#3a7ac8", "#e0c040", "#3a9a5a", "#e8e2d4"].map((c, i) => `<rect x="${-48 + i * 8}" y="-14" width="6" height="10" rx="1" fill="#2a2a2e"/><rect x="${-48 + i * 8}" y="-16" width="6" height="3" rx="1" fill="${c}"/>`).join("")}
+      <path d="M0 -4 h12 l-1 -16 h-10 Z" fill="rgba(140,150,190,.6)"/><path d="M4 -16 L-2 -34 M8 -16 L12 -32" stroke="#b08050" stroke-width="1.5"/><rect x="26" y="-10" width="36" height="6" rx="1" fill="#dfe6e8"/>${[[32, "#c83a3a"], [40, "#3a7ac8"], [48, "#e0c040"], [55, "#3a9a5a"]].map(([x, c]) => `<circle cx="${x}" cy="-8" r="2" fill="${c}"/>`).join("")}
+      <rect x="72" y="-12" width="12" height="8" rx="2" fill="#8a6a4a"/><rect x="75" y="-22" width="6" height="10" rx="2" fill="#7a8a96"/><circle cx="78" cy="-24" r="2.5" fill="#c83a3a"/><rect x="92" y="-12" width="5" height="8" rx="1.5" fill="#9aa0a6"/><circle cx="94.5" cy="-14" r="2" fill="#9aa0a6"/>`);
+    if (id === "vinyl") return g(`<rect x="-82" y="-40" width="34" height="34" fill="#c86a3a" transform="rotate(-8 -65 -23)"/><rect x="-74" y="-36" width="34" height="34" fill="#2a5a7a"/><circle cx="-57" cy="-19" r="8" fill="#f0d080"/>
+      <ellipse cx="6" cy="-8" rx="28" ry="7" fill="#141416"/><ellipse cx="6" cy="-8" rx="20" ry="5" fill="none" stroke="#2a2a30" stroke-width="1"/><ellipse cx="6" cy="-8" rx="7" ry="2" fill="#d8443a"/>
+      <path d="M48 -6 a14 12 0 0 1 28 0" fill="none" stroke="#3a3a40" stroke-width="4"/><ellipse cx="48" cy="-6" rx="6" ry="3.5" fill="#5a5a62"/><ellipse cx="76" cy="-6" rx="6" ry="3.5" fill="#5a5a62"/>`);
+    if (id === "photos") return g(`<path d="M-50 -4 L-44 -18 L-4 -18 L-4 -4 Z" fill="#f2ece0"/><path d="M-4 -4 L-4 -18 L36 -18 L42 -4 Z" fill="#eae2d2"/><path d="M-50 -4 L42 -4" stroke="#7a3a2a" stroke-width="2"/>
+      <rect x="-40" y="-15" width="14" height="9" fill="#6a9ad0"/><rect x="-22" y="-14" width="12" height="8" fill="#d8a050"/><rect x="4" y="-15" width="14" height="9" fill="#7ab070"/><rect x="22" y="-14" width="12" height="8" fill="#c86a80"/>
+      <rect x="54" y="-10" width="14" height="10" fill="#fff" transform="rotate(14 61 -5)"/><rect x="56" y="-9" width="10" height="7" fill="#5a8ac0" transform="rotate(14 61 -5)"/><path d="M76 -6 l12 -6 M76 -10 l12 4" stroke="#8a8a92" stroke-width="1.5"/><circle cx="74" cy="-6" r="2" fill="none" stroke="#c83a3a" stroke-width="1.5"/><circle cx="74" cy="-10" r="2" fill="none" stroke="#c83a3a" stroke-width="1.5"/>`);
+    if (id === "sketch") return g(`<path d="M-50 -4 L-44 -18 L-6 -18 L-6 -4 Z" fill="#f6f2e6"/><path d="M-6 -4 L-6 -18 L32 -18 L38 -4 Z" fill="#f0eadc"/><path d="M-50 -4 L38 -4" stroke="#2a2a30" stroke-width="2"/>
+      <path d="M-40 -8 L-34 -15 L-26 -15 L-20 -8 M-36 -8 v-5 M-24 -8 v-5 M-34 -11 h10" stroke="#555" stroke-width=".9" fill="none"/><path d="M2 -9 q8 -6 14 -2 q6 -5 12 0" stroke="#666" stroke-width=".9" fill="none"/>
+      <path d="M44 -6 L64 -12" stroke="#e0a030" stroke-width="2.4"/><path d="M64 -12 l3 -1" stroke="#333" stroke-width="2"/><path d="M48 -10 L68 -16" stroke="#3a6a3a" stroke-width="2.4"/><rect x="72" y="-9" width="8" height="5" rx="1" fill="#e88aa0"/>`);
+    if (id === "chess") return g(`<path d="M-48 -4 L-40 -20 L32 -20 L40 -4 Z" fill="#e8dcc0"/>${Array.from({ length: 16 }, (_, i) => { const r = Math.floor(i / 8), c = i % 8; return (r + c) % 2 ? `<path d="M${-48 + c * 11 + (1 - r) * 4 + 2} ${-4 - r * 8} l9 0 l-1 -8 l-9 0 Z" fill="#6a4a2e"/>` : ""; }).join("")}
+      ${[[-30, "#f4f0e6"], [-6, "#1e1c1e"], [14, "#f4f0e6"], [-18, "#1e1c1e"]].map(([x, c], i) => `<ellipse cx="${x}" cy="-10" rx="3.5" ry="1.4" fill="${c}"/><path d="M${x - 2} -10 L${x - 1} ${-18 - i * 2} L${x + 1} ${-18 - i * 2} L${x + 2} -10 Z" fill="${c}"/><circle cx="${x}" cy="${-19 - i * 2}" r="2.2" fill="${c}"/>`).join("")}
+      <path d="M62 -4 h14 l-2 -12 h-10 Z" fill="#ece6dc"/><ellipse cx="82" cy="-5" rx="3" ry="1.2" fill="#1e1c1e"/><path d="M80 -5 L81 -12 L83 -12 L84 -5 Z" fill="#1e1c1e"/>`);
+    if (id === "cuttings") return g(`${[-46, -12, 22].map((x, i) => `<path d="M${x - 8} -4 L${x - 9} -30 L${x + 9} -30 L${x + 8} -4 Z" fill="rgba(200,225,235,.6)"/><rect x="${x - 8}" y="-20" width="16" height="15" fill="rgba(150,200,215,.45)"/><path d="M${x} -8 q-3 4 -5 6 M${x} -8 q3 4 4 6" stroke="#e8e0c8" stroke-width="1"/><path d="M${x} -6 L${x + (i - 1) * 2} -44" stroke="#4a7a3a" stroke-width="2"/><ellipse cx="${x - 6 + i * 2}" cy="${-42 + i * 3}" rx="7" ry="3.5" fill="#5a9a4a" transform="rotate(-30 ${x - 6 + i * 2} ${-42 + i * 3})"/><ellipse cx="${x + 6}" cy="${-36 - i * 2}" rx="7" ry="3.5" fill="#4a8a3e" transform="rotate(25 ${x + 6} ${-36 - i * 2})"/>`).join("")}
+      <path d="M56 -4 L60 -18 L74 -18 L78 -4 Z" fill="#b8643a"/><path d="M78 -14 q10 -2 12 -10" stroke="#6a8a9a" stroke-width="2" fill="none"/>`);
+    if (id === "bricks") {
+      // briques génériques (aucune marque) : boîte ouverte, notice, sachets numérotés, tas triés, maison à moitié montée
+      const brk = (x, y, w, c) => `<rect x="${x}" y="${y}" width="${w}" height="4" fill="${c}"/>${Array.from({ length: Math.max(1, Math.round(w / 4)) }, (_, k) => `<rect x="${x + 1 + k * 4}" y="${y - 1.2}" width="2.2" height="1.2" fill="${c}"/>`).join("")}`;
+      const tas = (x, c, y = -8) => [[0, 0], [5, 0], [10, 0], [2, -4], [7, -4]].map(([dx, dy]) => brk(x + dx, y + dy, 4, c)).join("");
+      return g(`<path d="M-88 -24 L-84 -40 L-54 -40 L-50 -24 Z" fill="#3a7ac0"/><path d="M-80 -28 L-72 -36 L-64 -28 Z M-78 -28 h12 v-1" fill="#f0c040"/><rect x="-60" y="-36" width="4" height="4" fill="#e85a3a"/>
+        ${tas(-84, "#d8443a", -26)}${tas(-68, "#f0c040", -25)}<path d="M-90 -4 L-88 -24 L-50 -24 L-48 -4 Z" fill="#e8e2d6"/><path d="M-80 -16 h22" stroke="#3a7ac0" stroke-width="3"/>
+        <path d="M-44 -4 L-40 -16 L-12 -16 L-12 -4 Z" fill="#f6f2ea"/><path d="M-12 -4 L-12 -16 L16 -16 L20 -4 Z" fill="#eeeae0"/><path d="M-44 -4 L20 -4" stroke="#6a6a72" stroke-width="1.5"/><rect x="-36" y="-13" width="6" height="4" fill="#d8443a"/><path d="M-27 -11 h6 m-2 -2 l2 2 l-2 2" stroke="#555" stroke-width=".9" fill="none"/><rect x="-18" y="-14" width="5" height="6" fill="#d8443a"/><text x="-4" y="-8" font-size="5" fill="#555" font-family="sans-serif">12</text><rect x="2" y="-13" width="9" height="6" fill="#3a7ac0" opacity=".8"/>
+        <rect x="24" y="-6" width="40" height="3" fill="#4a9a4a"/>${[0, 1, 2].map(r => [0, 1, 2, 3].filter(k => r < 2 || k < 2).map(k => brk(26 + k * 9 + (r % 2) * 3, -10 - r * 4, 8, r === 1 && k === 2 ? "#f2f0ea" : "#c83a32")).join("")).join("")}<rect x="47" y="-14" width="6" height="4" fill="#9ad0e8"/>
+        <path d="M70 -4 L72 -14 L80 -14 L82 -4 Z" fill="rgba(235,235,240,.75)"/><text x="73.5" y="-7" font-size="5" fill="#333" font-family="sans-serif">3</text><path d="M84 -4 L86 -12 L94 -12 L96 -4 Z" fill="rgba(235,235,240,.75)"/><text x="87.5" y="-6" font-size="5" fill="#333" font-family="sans-serif">4</text>
+        <rect x="58" y="-3" width="9" height="4" fill="#f0c040"/><rect x="59" y="-2.2" width="7" height="2.4" fill="#c8a030"/><circle cx="61" cy="-1" r="1.1" fill="#f0c040"/><circle cx="64" cy="-1" r="1.1" fill="#f0c040"/>`);
+    }
     return "";
   }
   const FRIDGE_NOTES = ["Acheter du lait.", "Appeler maman dimanche.", "Rendre la perceuse au voisin.", "Ne pas oublier : arroser la plante !", "Croquettes pour le chat.", "Rendez-vous chez le dentiste jeudi.", "Pain, beurre, café. Surtout café.", "Penser à dormir un peu."];
