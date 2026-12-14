@@ -17602,69 +17602,74 @@ FETES2D["saison:halloween"] = (() => {
         + rr(108, 104, 3, 34, 1.2, "#2a4a8a") + rr(96, 100, 3, 4, 1.2, "#c8c8cc"));
     }
     if (id === "wargame") {
-      // un terrain qui couvre presque tout le plateau (herbe et terre, rivière et son pont, route, collines, bois, ruines,
-      // murets, deux maisons, cratères, flaques, barricades, caisses, épave, rochers, objectifs) ; d'un côté des soldats
+      // un champ de bataille bétonné sur presque tout le plateau : terre battue beige-gris et poussière, dalles de béton
+      // fissurées, traces de chenilles, deux bunkers ronds à tourelle, une casemate à rambardes, murets de béton, une voie
+      // ferrée, deux conteneurs, des caisses de munitions, des gravats, des cratères, des hérissons ; d'un côté des soldats
       // en armure lourde (couleur unie, aucun symbole) et leur char, de l'autre une nuée d'aliens insectoïdes (dont deux
-      // gros) ; mètre ruban, réglet, gabarits, dés, gobelet, cartes de profils, livret fermé sans titre. Rien de reconnaissable.
-      const riv = (Z) => 19 + 12 * Math.sin((Z - 72) / 248 * 9 + 0.6), rte = (X) => 83 + 9 * Math.sin(X / 270 * 4.5 + 0.4);
+      // gros) ; mètre ruban, réglet, gabarits, dés, gobelet, cartes de profils, livret fermé sans titre. Aucun texte ni chiffre.
       const L = [];   // [Z, dessin] : ce qui est debout, dessiné du fond vers l'avant
       let sol = "";
-      for (let i = 0; i < 70; i++) { const X = -138 + rn(i * 1.7) * 276, Z = 8 + rn(i * 3.1) * 128, [x, y] = P(X, Z); sol += `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(3 + rn(i + 9) * 9)}" ry="${n1(1 + rn(i + 3) * 2.2)}" fill="${["#55643f", "#6c7a50", "#7a6a48", "#4e5c3a"][i % 4]}" opacity=".75"/>`; }
-      for (let i = 0; i < 40; i++) { const X = -138 + rn(i * 5.3 + 2) * 276, Z = 8 + rn(i * 2.9 + 7) * 128, [x, y] = P(X, Z); sol += `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(2 + rn(i + 4) * 5)}" ry="${n1(.6 + rn(i + 8) * 1.2)}" fill="${["#5e4e36", "#6e5c40", "#4a3e2c"][i % 3]}" opacity=".6"/>`; }
-      let brins = "";
-      for (let i = 0; i < 360; i++) { const X = -140 + rn(i * 2.3 + 5) * 280, Z = 6 + rn(i * 4.7 + 1) * 132, [x, y] = P(X, Z), h = .9 + rn(i * 1.3) * 1.1; brins += `<path d="M${n1(x)} ${n1(y)} l-.35 -${n1(h)} M${n1(x + .5)} ${n1(y)} l.25 -${n1(h * 1.15)} M${n1(x + 1)} ${n1(y)} l.4 -${n1(h * .8)}" stroke="${["#86965e", "#6e8048", "#9aa86a", "#5c6e3e"][i % 4]}" stroke-width=".3"/>`; }
-      for (let i = 0; i < 180; i++) { const X = -140 + rn(i * 3.7 + 11) * 280, Z = 6 + rn(i * 1.9 + 3) * 132, [x, y] = P(X, Z); brins += `<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(.2 + rn(i) * .25)}" fill="${["#8a7a5a", "#a09684", "#6a5c44", "#e8e0a0", "#e0e4ec"][i % 5]}"/>`; }
-      sol += brins;
-      // la route (de gauche à droite) puis la rivière (du fond vers l'avant) et ses berges
-      const bord = (f, a, b, n) => Array.from({ length: n + 1 }, (_, i) => f(a + (b - a) * i / n));
-      const route = [...bord((X) => P(X, rte(X) - 3.6), -142, 142, 24), ...bord((X) => P(X, rte(X) + 3.6), 142, -142, 24)];
-      const berge = [...bord((Z) => P(riv(Z) - 7.5, Z), 4, 140, 20), ...bord((Z) => P(riv(Z) + 7.5, Z), 140, 4, 20)];
-      const eau = [...bord((Z) => P(riv(Z) - 5, Z), 4, 140, 20), ...bord((Z) => P(riv(Z) + 5, Z), 140, 4, 20)];
-      sol += poly(route, "#9a8a68") + ln(bord((X) => P(X, rte(X) - 1.2), -142, 142, 24), "#857656", 0.5) + ln(bord((X) => P(X, rte(X) + 1.4), -142, 142, 24), "#857656", 0.5)
-        + poly(berge, "#7a6a4c") + poly(eau, "#4a6e86") + ln(bord((Z) => P(riv(Z) - 1.5, Z), 6, 138, 20), "#7a9ab0", 0.5, 'stroke-dasharray="4 5"');
-      // collines (terre surélevée, herbe plus claire au sommet)
-      const colline = (X, Z, w, d) => { const [x, y] = P(X, Z); return `<ellipse cx="${n1(x + 1)}" cy="${n1(y + 1.5)}" rx="${w}" ry="${n1(d)}" fill="rgba(0,0,0,.22)"/><ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${w}" ry="${n1(d)}" fill="#6a7448"/><ellipse cx="${n1(x - 1)}" cy="${n1(y - 1.6)}" rx="${n1(w * 0.72)}" ry="${n1(d * 0.7)}" fill="#7c8656"/><ellipse cx="${n1(x - 2)}" cy="${n1(y - 2.6)}" rx="${n1(w * 0.4)}" ry="${n1(d * 0.4)}" fill="#8c965e"/>`; };
-      sol += colline(-46, 22, 24, 6) + colline(-124, 122, 20, 5.5);
-      // cratères et flaques
-      const cratere = (X, Z, r) => { const [x, y] = P(X, Z); return `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(r * 1.3)}" ry="${n1(r * 0.36)}" fill="#8a7a5a"/><ellipse cx="${n1(x)}" cy="${n1(y - .3)}" rx="${r}" ry="${n1(r * 0.26)}" fill="#3e3424"/><ellipse cx="${n1(x + 1.4)}" cy="${n1(y + .3)}" rx="${n1(r * 0.55)}" ry="${n1(r * 0.13)}" fill="#2e271c"/>`; };
-      sol += cratere(40, 42, 10) + cratere(-27, 89, 8);
-      [[-62, 112, 6], [96, 26, 5], [-4, 30, 4]].forEach(([X, Z, r]) => { const [x, y] = P(X, Z); sol += `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${r}" ry="${n1(r * 0.28)}" fill="#5a7488" opacity=".9"/><ellipse cx="${n1(x - r * 0.3)}" cy="${n1(y - .3)}" rx="${n1(r * 0.4)}" ry=".3" fill="#a8c0d0" opacity=".7"/>`; });
-      // gabarits d'explosion (orange translucide) et de souffle, marqueurs d'objectif, jetons
-      const [bx, by] = P(32, 87); sol += `<ellipse cx="${n1(bx)}" cy="${n1(by)}" rx="10" ry="2.6" fill="rgba(255,140,30,.45)" stroke="#e07a1a" stroke-width=".6"/><ellipse cx="${n1(bx)}" cy="${n1(by)}" rx="1" ry=".35" fill="#e07a1a"/>`;
+      for (let i = 0; i < 80; i++) { const X = -138 + rn(i * 1.7) * 276, Z = 8 + rn(i * 3.1) * 128, [x, y] = P(X, Z); sol += `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(3 + rn(i + 9) * 10)}" ry="${n1(1 + rn(i + 3) * 2.4)}" fill="${["#b4a88e", "#9a8e76", "#bcb29c", "#8e8470"][i % 4]}" opacity=".7"/>`; }
+      // dalles de béton fissurées (joints, éclats) sous les ouvrages
+      const dalle = (X, Z, w, d, a, k) => { let s = rr(X, Z, w, d, a, ["#a4a29a", "#9a9890", "#acaaa2"][k % 3], 'stroke="#7a7870" stroke-width=".35"');
+        for (let i = 1; i < Math.round(w / 12); i++) s += ln([P(X - w / 2 + i * w / Math.round(w / 12), Z - d / 2), P(X - w / 2 + i * w / Math.round(w / 12), Z + d / 2)], "#7e7c74", 0.3);
+        for (let i = 0; i < 3; i++) { let X0 = X - w * 0.4 + rn(k * 7 + i) * w * 0.8, Z0 = Z - d * 0.4 + rn(k * 5 + i + 2) * d * 0.8; const pts = [P(X0, Z0)];
+          for (let j = 0; j < 4; j++) { X0 += (rn(k + i * 3 + j) - 0.5) * 7; Z0 += (rn(k * 2 + i + j * 5) - 0.3) * 3; pts.push(P(X0, Z0)); } s += ln(pts, "#5e5c56", 0.3); }
+        return s; };
+      sol += dalle(-18, 30, 44, 24, 0.02, 0) + dalle(58, 28, 36, 22, -0.03, 1) + dalle(0, 74, 34, 26, 0.05, 2) + dalle(26, 50, 22, 12, 0, 3) + dalle(-112, 24, 34, 16, 0, 4);
+      // traces de chenilles (deux sillons parallèles qui tournent)
+      const trace = (k) => { const c = (t) => [-130 + t * 120, 112 - 40 * Math.sin(t * 2.2) + k * 4.4]; return ln(Array.from({ length: 13 }, (_, i) => P(...c(i / 12))), "rgba(70,60,46,.35)", 1.6, 'stroke-dasharray="1 .7"'); };
+      sol += trace(0) + trace(1);
+      // gravillons et poussière
+      for (let i = 0; i < 240; i++) { const X = -140 + rn(i * 3.7 + 11) * 280, Z = 6 + rn(i * 1.9 + 3) * 132, [x, y] = P(X, Z); sol += `<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(.2 + rn(i) * .3)}" fill="${["#7a7064", "#c8bea8", "#6a6258", "#d6ceba", "#8e8678"][i % 5]}"/>`; }
+      // la voie ferrée (ballast, traverses, deux rails), au fond, de gauche à droite
+      sol += poly([P(-62, 9), P(142, 9), P(142, 16), P(-62, 16)], "#8a847a") + Array.from({ length: 41 }, (_, i) => rr(-60 + i * 5, 12.5, 1.6, 8, 0, "#5a4a3a")).join("")
+        + ln([P(-62, 11), P(142, 11)], "#4a4a50", 0.9) + ln([P(-62, 14.2), P(142, 14.2)], "#4a4a50", 0.9) + ln([P(-62, 10.8), P(142, 10.8)], "#b8bcc4", 0.3) + ln([P(-62, 14), P(142, 14)], "#b8bcc4", 0.3);
+      // cratères (bord de terre retournée, fond sombre)
+      const cratere = (X, Z, r) => { const [x, y] = P(X, Z); return `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(r * 1.3)}" ry="${n1(r * 0.36)}" fill="#c0b49a"/><ellipse cx="${n1(x)}" cy="${n1(y - .3)}" rx="${r}" ry="${n1(r * 0.26)}" fill="#4e463a"/><ellipse cx="${n1(x + 1.4)}" cy="${n1(y + .3)}" rx="${n1(r * 0.55)}" ry="${n1(r * 0.13)}" fill="#3a342a"/>`; };
+      sol += cratere(14, 94, 8) + cratere(-22, 120, 7);
+      // gabarits d'explosion (orange translucide) et de souffle, marqueurs d'objectif (unis), jetons
+      const [bx, by] = P(44, 80); sol += `<ellipse cx="${n1(bx)}" cy="${n1(by)}" rx="10" ry="2.6" fill="rgba(255,140,30,.45)" stroke="#e07a1a" stroke-width=".6"/><ellipse cx="${n1(bx)}" cy="${n1(by)}" rx="1" ry=".35" fill="#e07a1a"/>`;
       sol += poly([P(-46, 64), P(-28, 60), P(-24, 66), P(-28, 72), P(-44, 70)], "rgba(255,140,30,.45)", 'stroke="#e07a1a" stroke-width=".6"');
-      [[-8, 62], [113, 42], [-130, 77]].forEach(([X, Z], k) => { const [x, y] = P(X, Z); sol += `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="3.4" ry="1.2" fill="#2a2a2e"/><ellipse cx="${n1(x)}" cy="${n1(y - .7)}" rx="3" ry="1" fill="#e8c840"/><text x="${n1(x - .9)}" y="${n1(y - .1)}" font-size="2" font-weight="700" fill="#2a2a2e" font-family="sans-serif">${k + 1}</text>`; });
-      [[-92, 80, "#3a72c0"], [70, 72, "#a83a4a"], [12, 50, "#3a72c0"], [104, 98, "#a83a4a"]].forEach(([X, Z, c]) => { const [x, y] = P(X, Z); sol += `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="1.8" ry=".7" fill="${c}" stroke="#fff" stroke-width=".25"/>`; });
-      // le pont (sur la route, au-dessus de la rivière)
-      let px0 = 19; for (let i = 0; i < 8; i++) px0 = riv(rte(px0));
-      const pz = rte(px0), pont = rr(px0, pz, 20, 9, 0.03, "#7a6a58", 'stroke="#5a4c3e" stroke-width=".4"', 1.6) + ln([P(px0 - 10, pz - 4.6), P(px0 + 10, pz - 4.2)].map(([a, b]) => [a, b - 3]), "#5a4c3e", 0.8) + ln([P(px0 - 10, pz + 4.6), P(px0 + 10, pz + 4.9)].map(([a, b]) => [a, b - 3]), "#5a4c3e", 0.8);
-      L.push([pz + 4, pont]);
-      // arbres (feuillus ronds ou conifères), bois et arbres isolés
-      const arbre = (X, Z, h, con) => { const [x, y] = P(X, Z); return om(X, Z, h * 0.35, 0.3) + `<rect x="${n1(x - .5)}" y="${n1(y - h * 0.35)}" width="1" height="${n1(h * 0.35)}" fill="#5a4030"/>` + (con ? `<path d="M${n1(x - h * 0.3)} ${n1(y - h * 0.25)} L${n1(x)} ${n1(y - h)} L${n1(x + h * 0.3)} ${n1(y - h * 0.25)} Z" fill="#2e4a2e"/><path d="M${n1(x - h * 0.22)} ${n1(y - h * 0.5)} L${n1(x)} ${n1(y - h)} L${n1(x + h * 0.08)} ${n1(y - h * 0.5)} Z" fill="#3e5e38"/>` : `<circle cx="${n1(x)}" cy="${n1(y - h * 0.62)}" r="${n1(h * 0.34)}" fill="#3e5a30"/><circle cx="${n1(x - h * 0.1)}" cy="${n1(y - h * 0.72)}" r="${n1(h * 0.2)}" fill="#567640"/>`); };
-      [[-86, 25, 16, 11], [-35, 122, 14, 9]].forEach(([cx, cz, rx, n], q) => { const [x, y] = P(cx, cz); sol += `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${rx + 3}" ry="${n1(rx * 0.3)}" fill="#4a5a36"/>`;
-        for (let i = 0; i < n; i++) { const a = i * 2.4 + q, r = rn(i + q * 9) * rx * 0.85; L.push([cz + Math.sin(a) * r * 0.32, arbre(cx + Math.cos(a) * r, cz + Math.sin(a) * r * 0.32, 7 + rn(i * 3 + q) * 4, i % 3 === 0)]); } });
-      [[135, 20, 8, false], [84, 12, 7, true], [-142, 72, 8, true]].forEach(([X, Z, h, c]) => L.push([Z, arbre(X, Z, h, c)]));
-      // rochers
-      [[97, 22], [-22, 32], [8, 125], [-140, 103]].forEach(([X, Z], k) => { const [x, y] = P(X, Z); L.push([Z, om(X, Z, 3) + `<path d="M${n1(x - 3)} ${n1(y)} l.6 -2.4 l1.8 -1 l2 .6 l1 2.8 Z" fill="#8a8a84"/><path d="M${n1(x - 2.4)} ${n1(y - 2.4)} l1.8 -1 l2 .6 l-1.6 .8 Z" fill="#a8a8a2"/>`]); });
-      // ruines (murs écroulés, fenêtres) et murets de pierre
-      const ruine = (X0, X1, Z, h, f, ombre) => { const a = P(X0, Z), b = P(X1, Z), n = 7, top = Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [a[0] + (b[0] - a[0]) * t, a[1] - h * (0.45 + 0.55 * rn(i + X0)) * (i === 0 || i === n ? 0.6 : 1)]; });
-        const c2 = P(X0, Z - 12), hc = h * 0.8;
-        return om((X0 + X1) / 2, Z + 2, (X1 - X0) * 0.6, 0.35) + poly([a, c2, [c2[0], c2[1] - hc * 0.7], [a[0], a[1] - hc]], ombre) + poly([a, b, ...top.reverse()], f)
-          + `<rect x="${n1(a[0] + (b[0] - a[0]) * 0.3)}" y="${n1(a[1] - h * 0.55)}" width="${n1((b[0] - a[0]) * 0.16)}" height="${n1(h * 0.22)}" fill="#3a3a3e"/><rect x="${n1(a[0] + (b[0] - a[0]) * 0.62)}" y="${n1(a[1] - h * 0.42)}" width="${n1((b[0] - a[0]) * 0.14)}" height="${n1(h * 0.2)}" fill="#3a3a3e"/>`
-          + [0, 1, 2].map((k) => cube(X0 + 3 + k * (X1 - X0) / 3 + rn(k) * 3, Z + 4 + rn(k + 5) * 3, 2.2 + rn(k) * 1.5, 1.6, 2.2, "#8a8a86", "#a8a8a4", false)).join(""); };
-      L.push([42, ruine(-34, -12, 42, 17, "#9c9c98", "#7c7c78")], [67, ruine(50, 68, 67, 14, "#a2a29e", "#80807c")]);
-      const muret = (X0, X1, Z) => { let s = ""; for (let X = X0; X < X1; X += 3.4) s += cube(X + 1.7, Z, 3.2, 2.4 + rn(X) * 0.8, 2.4, "#86847c", "#a4a29a", false); return om((X0 + X1) / 2, Z + 1, (X1 - X0) * 0.55, 0.25) + s; };
-      L.push([38, muret(-88, -68, 38)], [34, muret(64, 86, 34)], [108, muret(16, 34, 108)]);
-      // deux maisons de décor (une intacte, une éventrée)
-      const maison = (X, Z, w, d, h, mur, toit, abime) => { const a = P(X - w / 2, Z + d / 2), b = P(X + w / 2, Z + d / 2), [cx, cy] = P(X, Z + d / 2), tC = [cx, cy - h - 7];
-        return om(X, Z + d / 2, w * 0.7, 0.35) + cube(X, Z, w, h, d, mur, "#b8ac94", false) + (abime ? poly([[a[0], a[1] - h], [cx - 2, cy - h - 4], [cx + 1, cy - h - 1], [b[0] - 4, b[1] - h - 3], [b[0], b[1] - h]], toit) + poly([[cx + 1, cy - h], [cx + 4, cy - h + 4], [cx + 7, cy - h]], "#3a3632")
-          : poly([[a[0] - 1, a[1] - h], [b[0] + 1, b[1] - h], tC], toit) + poly([[b[0] + 1, b[1] - h], tC, [tC[0] + 3, tC[1] - 2.6], [b[0] + 3, b[1] - h - 3]], "#6a3a2a"))
-          + `<rect x="${n1(cx - 1.6)}" y="${n1(cy - 5)}" width="3.2" height="5" fill="#4a3426"/><rect x="${n1(a[0] + 2)}" y="${n1(a[1] - h + 2.5)}" width="2.6" height="2.4" fill="#3a3e48"/><rect x="${n1(b[0] - 4.6)}" y="${n1(b[1] - h + 2.5)}" width="2.6" height="2.4" fill="#3a3e48"/>`; };
-      L.push([107, maison(0, 104, 20, 10, 11, "#c8bca2", "#8a4a32", false)], [72, maison(127, 70, 18, 10, 10, "#b8ac94", "#7a4a36", true)]);
-      // barricades, hérissons, caisses, épave
-      L.push([99, Array.from({ length: 6 }, (_, k) => { const [x, y] = P(-58 + k * 3.2, 99 + (k % 2) * .5); return `<ellipse cx="${n1(x)}" cy="${n1(y - 1.2 - (k === 2 || k === 3 ? 1.8 : 0))}" rx="2" ry="1.2" fill="#a8946a" stroke="#7a6a4a" stroke-width=".3"/>`; }).join("")]);
+      [[-8, 58], [113, 42], [-130, 80]].forEach(([X, Z]) => { const [x, y] = P(X, Z); sol += `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="3.4" ry="1.2" fill="#2a2a2e"/><ellipse cx="${n1(x)}" cy="${n1(y - .7)}" rx="3" ry="1" fill="#e8c840"/><ellipse cx="${n1(x)}" cy="${n1(y - .7)}" rx="1.2" ry=".4" fill="#2a2a2e"/>`; });
+      [[-92, 80, "#3a72c0"], [70, 72, "#a83a4a"], [12, 46, "#3a72c0"], [104, 98, "#a83a4a"]].forEach(([X, Z, c]) => { const [x, y] = P(X, Z); sol += `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="1.8" ry=".7" fill="${c}" stroke="#fff" stroke-width=".25"/>`; });
+      // bunker rond : socle, dôme de béton, meurtrière, tourelle à deux canons
+      const bunker = (X, Z, r, sens) => { const [x, y] = P(X, Z), h = r * 0.62, T = 'stroke="#4a4842" stroke-width=".3"';
+        return om(X, Z + 2, r * 1.15, 0.38) + `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(r * 1.12)}" ry="${n1(r * 0.3)}" fill="#8a8880"/>`
+          + `<path d="M${n1(x - r)} ${n1(y - 1)} C${n1(x - r)} ${n1(y - h * 1.35)} ${n1(x + r)} ${n1(y - h * 1.35)} ${n1(x + r)} ${n1(y - 1)} Z" fill="#a8a69e" ${T}/>`
+          + `<path d="M${n1(x + r * 0.2)} ${n1(y - 1)} C${n1(x + r * 0.5)} ${n1(y - h * 1.2)} ${n1(x + r)} ${n1(y - h * 0.9)} ${n1(x + r)} ${n1(y - 1)} Z" fill="#8e8c84"/>`
+          + `<path d="M${n1(x - r * 0.7)} ${n1(y - h * 0.42)} Q${n1(x)} ${n1(y - h * 0.3)} ${n1(x + r * 0.7)} ${n1(y - h * 0.42)}" stroke="#1e1e20" stroke-width="${n1(r * 0.11)}" fill="none"/>`
+          + `<path d="M${n1(x - r * 0.8)} ${n1(y - h * 0.62)} Q${n1(x)} ${n1(y - h * 0.5)} ${n1(x + r * 0.8)} ${n1(y - h * 0.62)}" stroke="#bcbab2" stroke-width=".35" fill="none"/>`
+          + `<rect x="${n1(x - r * 0.34)}" y="${n1(y - h - r * 0.32)}" width="${n1(r * 0.68)}" height="${n1(r * 0.3)}" fill="#7e7c74" ${T}/><ellipse cx="${n1(x)}" cy="${n1(y - h - r * 0.32)}" rx="${n1(r * 0.34)}" ry="${n1(r * 0.11)}" fill="#a2a098"/>`
+          + [-1, 1].map((q) => `<path d="M${n1(x + sens * r * 0.2)} ${n1(y - h - r * 0.2 + q * 0.7)} l${n1(sens * r * 0.75)} ${n1(-r * 0.06)}" stroke="#3a3a3c" stroke-width=".7"/>`).join("")
+          + [0, 1, 2, 3, 4].map((i) => { const a = 3.4 + i * 0.6, [ex, ey] = [x + Math.cos(a) * r * 1.0, y + Math.sin(a) * r * 0.27 + 0.3]; return `<circle cx="${n1(ex)}" cy="${n1(ey)}" r=".45" fill="#6e6c66"/>`; }).join(""); };
+      L.push([32, bunker(-18, 30, 13, 1)], [30, bunker(58, 28, 11, -1)]);
+      // la casemate : tour de béton carrée, meurtrières, rambarde sur le toit, petite tourelle
+      L.push([80, (() => { const X = 0, Z = 74, w = 18, d = 14, h = 15, [x, y] = P(X, Z + d / 2), a = P(X - w / 2, Z + d / 2), b = P(X + w / 2, Z + d / 2);
+        return om(X, Z + d / 2, w * 0.7, 0.4) + cube(X, Z, w, h, d, "#a09e96", "#b6b4ac", false) + ln([[a[0], a[1] - h * 0.5], [b[0], b[1] - h * 0.5]], "#86847c", 0.3)
+          + `<rect x="${n1(x - 6)}" y="${n1(y - h * 0.72)}" width="4" height="1.3" fill="#1e1e20"/><rect x="${n1(x + 2)}" y="${n1(y - h * 0.72)}" width="4" height="1.3" fill="#1e1e20"/><rect x="${n1(x - 2.2)}" y="${n1(y - 5.4)}" width="4.4" height="5.4" fill="#4a4a48"/>`
+          + [0, 1, 2, 3, 4, 5, 6].map((i) => { const u = a[0] + (b[0] - a[0]) * i / 6; return `<path d="M${n1(u)} ${n1(a[1] - h)} v-2.6" stroke="#5a5c60" stroke-width=".35"/>`; }).join("")
+          + ln([[a[0], a[1] - h - 2.6], [b[0], b[1] - h - 2.6]], "#5a5c60", 0.4) + ln([up([P(X - w / 2, Z - d / 2)], h + 2.6)[0], up([P(X + w / 2, Z - d / 2)], h + 2.6)[0]], "#5a5c60", 0.35)
+          + (() => { const [tx, ty] = up([P(X + 2, Z)], h)[0]; return `<rect x="${n1(tx - 3)}" y="${n1(ty - 3.6)}" width="6" height="3.6" fill="#7e7c74"/><ellipse cx="${n1(tx)}" cy="${n1(ty - 3.6)}" rx="3" ry="1" fill="#a2a098"/><path d="M${n1(tx + 2)} ${n1(ty - 2.4)} l7 -1" stroke="#3a3a3c" stroke-width=".8"/>`; })(); })()]);
+      // murets de béton (blocs à pans coupés, un peu de travers)
+      const muret = (X0, X1, Z) => { let s = ""; for (let X = X0, k = 0; X < X1; X += 6.4, k++) { const [x, y] = P(X + 3, Z + (k % 2) * 0.6); s += `<path d="M${n1(x - 3)} ${n1(y)} l.5 -1.4 l.5 -2.4 h4 l.5 2.4 l.5 1.4 Z" fill="${k % 3 ? "#a8a69e" : "#9e9c94"}" stroke="#76746c" stroke-width=".25"/><path d="M${n1(x - 2)} ${n1(y - 3.8)} h4" stroke="#c2c0b8" stroke-width=".4"/>`; }
+        return om((X0 + X1) / 2, Z + 1, (X1 - X0) * 0.55, 0.28) + s; };
+      const muretZ = (X, Z0, Z1) => { let s = ""; for (let Z = Z0; Z < Z1; Z += 4) { const [x, y] = P(X, Z + 2); s += `<path d="M${n1(x - 1.4)} ${n1(y)} l.3 -3.6 h2.2 l.3 3.6 Z" fill="#a4a29a" stroke="#76746c" stroke-width=".25"/><path d="M${n1(x - 1)} ${n1(y - 3.8)} h2" stroke="#c2c0b8" stroke-width=".4"/>`; } return s; };
+      L.push([100, muret(-46, -24, 100)], [108, muret(8, 30, 108)], [54, muret(16, 36, 54)], [56, muretZ(-138, 48, 66)]);
+      // les deux conteneurs (tôle nervurée, portes au bout) et les caisses de munitions
+      const conteneur = (X, Z, w, d, c, t, long) => { const [a, y] = P(X - w / 2, Z + d / 2), [b] = P(X + w / 2, Z + d / 2), h = 10;
+        return om(X, Z + d / 2, w * 0.7, 0.4) + cube(X, Z, w, h, d, c, t, false) + Array.from({ length: Math.round((b - a) / 1.6) }, (_, i) => `<path d="M${n1(a + 0.8 + i * 1.6)} ${n1(y - .4)} v-${n1(h - 0.8)}" stroke="rgba(0,0,0,.22)" stroke-width=".35"/>`).join("")
+          + (long ? "" : `<path d="M${n1((a + b) / 2)} ${n1(y)} v-${h}" stroke="rgba(0,0,0,.4)" stroke-width=".4"/>` + [-1.2, 1.2].map((q) => `<path d="M${n1((a + b) / 2 + q)} ${n1(y - 1)} v-${h - 2}" stroke="#d8d4cc" stroke-width=".3"/>`).join(""))
+          + `<path d="M${n1(a)} ${n1(y - h)} H${n1(b)}" stroke="rgba(255,255,255,.25)" stroke-width=".4"/>`; };
+      L.push([24 + 5, conteneur(-112, 24, 28, 10, "#5a6e7e", "#6e8496", true)], [70 + 13, conteneur(132, 70, 11, 26, "#8a4a2e", "#a05e3e", false)]);
+      L.push([30, cube(20, 27, 6, 3.6, 4, "#56603a", "#6e7a4a") + cube(26.5, 28, 6, 3.6, 4, "#4e5834", "#66724a") + `<g transform="translate(0 -3.6)">${cube(23, 27.5, 6, 3.4, 4, "#5a6440", "#727e50", false)}</g>` + cube(31, 32, 4, 2.6, 3, "#56603a", "#6e7a4a")]);
+      // gravats (blocs de béton cassé, ferraille tordue)
+      const gravats = (X, Z, r, g) => { let s = om(X, Z + 1, r, 0.3); for (let i = 0; i < 9; i++) { const dx = (rn(g + i) - 0.5) * r * 1.6, dz = (rn(g * 3 + i) - 0.5) * r * 0.6, [x, y] = P(X + dx, Z + dz), q = 1 + rn(g + i * 7) * 1.6;
+          s += `<path d="M${n1(x - q)} ${n1(y)} l${n1(q * .3)} -${n1(q * 1.1)} l${n1(q * 1.1)} -${n1(q * .3)} l${n1(q * .8)} ${n1(q * 1.2)} Z" fill="${["#9a9890", "#b0aea6", "#86847c", "#a6a49c"][i % 4]}"/>`; }
+        const [x, y] = P(X, Z); return s + `<path d="M${n1(x - r * .4)} ${n1(y - 2)} q2 -3 4 -1 q1 1 2.6 -1.4" stroke="#6a4a32" stroke-width=".4" fill="none"/>`; };
+      L.push([107, gravats(-6, 106, 6, 1)], [40, gravats(98, 40, 5, 4)], [38, gravats(-44, 38, 4, 7)], [62, gravats(-30, 58, 3, 9)]);
+      // hérissons et caisses vides en bordure
       [[54, 100], [62, 103], [58, 108]].forEach(([X, Z]) => { const [x, y] = P(X, Z); L.push([Z, `<path d="M${n1(x - 2)} ${n1(y)} L${n1(x + 2)} ${n1(y - 3)} M${n1(x + 2)} ${n1(y)} L${n1(x - 2)} ${n1(y - 3)} M${n1(x)} ${n1(y + .4)} L${n1(x)} ${n1(y - 3.4)}" stroke="#4a4a50" stroke-width=".7"/>`]); });
-      [[-138, 44], [-133, 48], [-136, 51]].forEach(([X, Z], k) => L.push([Z, cube(X, Z, 4, k === 2 ? 3.6 : 4, 4, "#8a6a3a", "#a8844e") + (k === 2 ? `<g transform="translate(0 -4)">${cube(X + 0.5, Z, 3.4, 3, 3.4, "#7a5e34", "#98784a", false)}</g>` : "")]));
-      L.push([18, (() => { const [x, y] = P(32, 18); return om(32, 18, 10) + `<path d="M${n1(x - 9)} ${n1(y)} l1 -4 l5 -1.5 l2 -2.4 l6 .4 l3 3 l1 4.5 Z" fill="#5a524a"/><path d="M${n1(x - 2)} ${n1(y - 7.6)} l5 .4 l-1 2 l-4 -.2 Z" fill="#7a6e62"/><path d="M${n1(x - 7)} ${n1(y - 3.6)} l4 -1 M${n1(x + 3)} ${n1(y - 5)} l3 1.6" stroke="#8a4a2a" stroke-width=".6"/><circle cx="${n1(x - 5)}" cy="${n1(y)}" r="1.8" fill="#2a2a2c"/><circle cx="${n1(x + 6)}" cy="${n1(y)}" r="1.8" fill="#2a2a2c"/>`; })()]);
       // les soldats en armure lourde (bleu acier, uni) : épaulières massives, casque fermé à visière, sac dorsal, fusil
       const soldat = (X, Z, k) => { const [x, y] = P(X, Z), A = "#2456c8", Ac = "#5a8ae6", Af = "#163a8a", s = k % 3 === 1 ? -1 : 1, T = 'stroke="#0c1a40" stroke-width=".22"';
         return om(X, Z, 3.4, 0.4) + `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="3.2" ry="1.15" fill="#1e1e22"/>`
@@ -17689,6 +17694,7 @@ FETES2D["saison:halloween"] = (() => {
           + [-0.6, 0.6].map((q) => `<path d="M${n1(x + (1.6 + q) * s * d)} ${n1(y - 4.6 * s)} l${n1(1.2 * s * d)} ${n1(-3.4 * s)} q${n1(1.6 * s * d)} ${n1(.6 * s)} ${n1(1.6 * s * d)} ${n1(3.2 * s)}" stroke="${O}" stroke-width="${n1(.55 * s)}" fill="none"/>`).join(""); };
       [[81, 92], [108, 114], [46, 117], [92, 57]].forEach(([cx, cz], q) => [[0, 0], [-6, -2], [6, -3], [-3, 5], [4, 4], [8, 2]].forEach(([dx, dz], k) => L.push([cz + dz, alien(cx + dx, cz + dz, 0.8 + rn(k + q * 7) * 0.35, k + q)])));
       L.push([129, alien(65, 129, 2.3, 0)], [78, alien(102, 78, 1.9, 1)]);
+      L.push([8, plat(-84, 7, 18, 14, 0.1, "#3a3236", 1.6, "#1e1a1c") + rr(-84, 7, 13, 10, 0.1, "none", 'stroke="#8a7a5a" stroke-width=".4"', 1.6) + rr(-84, 7, 5, 4, 0.1, "#6a5a4a", "", 1.6)]);
       L.sort((u, v) => u[0] - v[0]);
       // autour du terrain : réglet, mètre ruban, dés (en tas, bleus et rouges), gobelet renversé, cartes de profils, livret fermé
       const devant = rr(8, 138, 42, 3.4, -0.02, "#f0c020", 'stroke="#b88a10" stroke-width=".3"') + Array.from({ length: 14 }, (_, i) => rr(-12 + i * 3, 138 - 1 + i * -0.06, 0.4, i % 2 ? 1.3 : 2.2, -0.02, "#3a2a10")).join("")
@@ -17698,9 +17704,8 @@ FETES2D["saison:halloween"] = (() => {
         + [[66, 135, 4], [71, 139, 6], [76, 135, 2], [81, 139, 5]].map(([X, Z, n]) => de(X, Z, 2.8, "#b8342a", "#d8564a", "#fff", n)).join("")
         + (() => { const [x, y] = P(46, 134); return om(46, 134, 6) + `<path d="M${n1(x - 5)} ${n1(y - 1)} l9 -2.2 l.8 4.4 l-9 1.4 Z" fill="#2a2a30"/><ellipse cx="${n1(x + 4.4)}" cy="${n1(y - 0.2)}" rx="1.2" ry="2.4" fill="#4a4a52"/>`; })()
         + de(54, 139, 2.8, "#b8342a", "#d8564a", "#fff", 3) + de(59, 136, 2.8, "#b8342a", "#d8564a", "#fff", 1)
-        + [[-128, 128, 0.12], [-118, 134, -0.08], [118, 130, -0.1], [130, 135, 0.14]].map(([X, Z, a], k) => plat(X, Z, 12, 16, a, "#f4f0e4", 0.3) + rr(X, Z - 3, 9, 6, a, k < 2 ? "#2456c8" : "#b0305e", "", 0.3) + ln([P(X - 4, Z + 2), P(X + 4, Z + 2)], "#8a8478", 0.4) + ln([P(X - 4, Z + 4), P(X + 3, Z + 4)], "#8a8478", 0.4)).join("")
-        + plat(6, 14, 18, 18, 0.1, "#3a3236", 1.6, "#1e1a1c") + rr(6, 14, 13, 13, 0.1, "none", 'stroke="#8a7a5a" stroke-width=".4"', 1.6) + rr(6, 14, 5, 5, 0.1, "#6a5a4a", "", 1.6);
-      return g(plat(0, 72, 286, 138, 0, "#5f6e48", 0.8, "#46523a") + `<g transform="translate(0 -.8)">${sol}${L.map((v) => v[1]).join("")}${devant}</g>`);
+        + [[-128, 128, 0.12], [-118, 134, -0.08], [118, 130, -0.1], [130, 135, 0.14]].map(([X, Z, a], k) => plat(X, Z, 12, 16, a, "#f4f0e4", 0.3) + rr(X, Z - 3, 9, 6, a, k < 2 ? "#2456c8" : "#b0305e", "", 0.3) + ln([P(X - 4, Z + 2), P(X + 4, Z + 2)], "#8a8478", 0.4) + ln([P(X - 4, Z + 4), P(X + 3, Z + 4)], "#8a8478", 0.4)).join("");
+      return g(plat(0, 72, 286, 138, 0, "#aa9e86", 0.8, "#857a64") + `<g transform="translate(0 -.8)">${sol}${L.map((v) => v[1]).join("")}${devant}</g>`);
     }
     if (id === "bricks") {
       // briques génériques (aucune marque, tenons lisses) : boîte ouverte, notice ouverte, sachets numérotés, tas triés,
@@ -17760,34 +17765,103 @@ FETES2D["saison:halloween"] = (() => {
         + om(62, 124, 6) + (() => { const a = P(58, 126), b = P(66, 126), c = P(66, 122), e = P(58, 122); return poly([a, b, up([b], 3.2)[0], up([a], 3.2)[0]], Y) + poly(up([a, b, c, e], 3.2), "#c8a030") + poly(up([P(58.6, 125.4), P(65.4, 125.4), P(65.4, 122.6), P(58.6, 122.6)], 3.2), "#9a7a20") + [59.9, 62, 64.1].map((X) => { const [x, y] = P(X, 124); return `<ellipse cx="${n1(x)}" cy="${n1(y - 3.2)}" rx="1" ry=".42" fill="${Y}"/><ellipse cx="${n1(x)}" cy="${n1(y - 3.2)}" rx=".55" ry=".24" fill="#9a7a20"/>`; }).join(""); })() + vracB);
     }
     if (id === "rpg") {
-      // jeu de rôle : au centre une grande carte de donjon quadrillée (salles, couloirs, portes, colonnes, escalier, tapis,
-      // torches, pièges, coffres, éboulis, bassin, trésor) ; cinq héros bien distincts (guerrier, mage, rôdeur, voleur,
-      // clerc) et un grand dragon rouge au fond de sa salle ; quatre feuilles de personnage, crayons, gomme, dés, jetons de vie ;
-      // le paravent du meneur à quatre volets (illustré côté joueurs), ses notes, sa bourse à dés ; piste d'initiative,
-      // cartes de sorts, figurines en attente, tasse, bol de chips. Rien de reconnaissable.
-      const M = (sx, sy) => [-59 + sx * 6.75, 29 + sy * 6.18];          // case de la carte → plateau
-      const MP = (sx, sy) => P(...M(sx, sy));
-      const zone = (x0, y0, w, h, f, x = "") => poly([MP(x0, y0), MP(x0 + w, y0), MP(x0 + w, y0 + h), MP(x0, y0 + h)], f, x);
-      let carte = zone(0, 0, 16, 11, "#3a383c");
-      for (let i = 0; i < 60; i++) { const [x, y] = MP(rn(i * 1.3) * 16, rn(i * 2.9) * 11); carte += `<path d="M${n1(x)} ${n1(y)} l1.2 .6" stroke="#55525a" stroke-width=".3"/>`; }
-      const salles = [[1, 1, 4, 3], [1, 6, 4, 4], [2, 4, 1, 2], [5, 7, 3, 1], [8, 6, 4, 4], [10, 5, 1, 1], [9, 0, 6, 5]];
-      salles.forEach(([a, b, w, h]) => { carte += zone(a - 0.12, b - 0.12, w + 0.24, h + 0.24, "#141214"); });
-      salles.forEach(([a, b, w, h]) => { carte += zone(a, b, w, h, "#d8d2c2"); });
-      // dalles de pierre (chacune sa teinte, joints) ; plancher de bois dans la salle d'entrée
-      salles.forEach(([a, b, w, h], q) => { if (a === 1 && b === 6) { for (let j = 0; j < h * 3; j++) for (let i = 0; i < w; i += 1.5) carte += zone(a + i - (j % 2) * 0.7 < a ? a : a + i - (j % 2) * 0.7, b + j / 3, Math.min(1.5, a + w - (a + i - (j % 2) * 0.7 < a ? a : a + i - (j % 2) * 0.7)), 1 / 3, ["#9a6a3e", "#8a5c34", "#a8784a"][(i * 2 + j + q) % 3], 'stroke="#5a3a1e" stroke-width=".12"'); return; }
-        for (let i = 0; i < w * 2; i++) for (let j = 0; j < h * 2; j++) { const v = rn(i * 7.3 + j * 3.1 + q * 11); carte += zone(a + i / 2, b + j / 2, 0.5, 0.5, ["#d8d2c2", "#cec8b6", "#e2dccc", "#c8c0ae"][Math.floor(v * 4)], 'stroke="#a49c8a" stroke-width=".12"'); } });
-      for (let i = 0; i <= 16; i++) carte += ln([MP(i, 0), MP(i, 11)], "rgba(90,110,140,.45)", 0.2);
-      for (let j = 0; j <= 11; j++) carte += ln([MP(0, j), MP(16, j)], "rgba(90,110,140,.45)", 0.2);
-      carte += zone(11.2, 1.2, 1.6, 3.8, "#8a2420", 'stroke="#c8a040" stroke-width=".3"') + zone(11.4, 0.2, 1.2, 0.8, "#4a464a") + zone(11.6, 0.35, 0.8, 0.5, "#7a2430");
-      [[2.15, 3.9, 0.7, 0.2], [4.9, 7.15, 0.2, 0.7], [10.15, 4.9, 0.7, 0.2]].forEach(([a, b, w, h]) => { carte += zone(a, b, w, h, "#8a5a2e"); });
-      for (let k = 0; k < 6; k++) carte += zone(1.1, 8 + k * 0.32, 1.4, 0.18, "#8a867e");
-      [[8.5, 6.5], [11.5, 6.5], [8.5, 9.5], [11.5, 9.5], [10, 1.5], [14, 1.5], [10, 3.8], [14, 3.8]].forEach(([a, b]) => { const [x, y] = MP(a, b); carte += `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="1.5" ry=".7" fill="#5a585a"/><ellipse cx="${n1(x - .3)}" cy="${n1(y - .2)}" rx=".9" ry=".4" fill="#8a8886"/>`; });
-      [[9.15, 0.2], [14.85, 0.2], [9.15, 4.6], [14.85, 4.6], [8.15, 8], [11.85, 8], [1.15, 7]].forEach(([a, b]) => { const [x, y] = MP(a, b); carte += `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="2.4" ry="1" fill="rgba(255,170,70,.3)"/><circle cx="${n1(x)}" cy="${n1(y)}" r=".6" fill="#f09030"/>`; });
-      carte += zone(6.1, 7.1, 0.8, 0.8, "none", 'stroke="#b8302a" stroke-width=".35"') + zone(3.15, 2.15, 0.7, 0.7, "none", 'stroke="#b8302a" stroke-width=".3"');
-      [[1.3, 1.3], [4.2, 1.3], [14.1, 4.1]].forEach(([a, b]) => { carte += zone(a, b, 0.55, 0.4, "#8a5a2a", 'stroke="#4a3018" stroke-width=".2"'); });
-      for (let i = 0; i < 18; i++) { const [x, y] = i < 10 ? MP(1.2 + rn(i) * 2.6, 3.1 + rn(i + 4) * 0.8) : MP(5.2 + rn(i) * 2.6, 7.1 + rn(i + 4) * 0.7); carte += `<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(.3 + rn(i + 7) * .4)}" fill="#7a7672"/>`; }
-      { const [x, y] = MP(9.3, 9.2); carte += `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="2.6" ry="1.2" fill="#4a6a8a"/>`; }
-      { const [x, y] = MP(13.6, 0.8); carte += `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="3.4" ry="1.2" fill="#d8a838"/><ellipse cx="${n1(x - .6)}" cy="${n1(y - .4)}" rx="1.8" ry=".6" fill="#f0d060"/>`; }
+      // jeu de rôle : un plateau à plusieurs niveaux sur un tapis quadrillé. Au fond, sur un socle rocheux, un château de
+      // pierre grise étagé (courtine crénelée, tours rondes à toits d'ardoise coniques, second étage, grande tour centrale,
+      // pont couvert, deux maisons à colombages) où le dragon rouge garde la terrasse ; devant, le donjon en murs de pierre
+      // modulaires en relief : salle à piliers surélevée (les cinq héros), couloir, tour ronde à escalier en colimaçon et
+      // autel, cellule à herse et coffre, et en contrebas une grotte aux parois irrégulières avec un bassin d'eau verte.
+      // Autour : quatre feuilles de personnage, crayons, gomme, dés, jetons de vie ; le paravent du meneur à quatre volets,
+      // ses notes, sa bourse à dés ; piste d'initiative, cartes de sorts, figurines en attente, tasse, bol de chips.
+      // Rien de reconnaissable, aucun texte.
+      const M = (sx, sy) => [-59 + sx * 6.75, 29 + sy * 6.18];          // ancien repère des figurines → plateau
+      const UP = (X, Z, h) => { const [x, y] = P(X, Z); return [x, y - h]; };
+      const PIERRE = "#9a968e", PIERRE_C = "#b6b2a8", PIERRE_F = "#7a766e";
+      // tapis quadrillé (cases de 6)
+      let carte = "";
+      for (let X = -60; X <= 52; X += 6) carte += ln([P(X, 20.5), P(X, 101.5)], "rgba(70,90,120,.32)", 0.22);
+      for (let Z = 22; Z <= 100; Z += 6) carte += ln([P(-60.5, Z), P(52.5, Z)], "rgba(70,90,120,.32)", 0.22);
+      // mur de pierre en relief (face, assises, joints, arête claire), posé à la hauteur lift
+      const murD = (X0, Z0, X1, Z1, h, lift = 0, f = PIERRE) => { const a = UP(X0, Z0, lift), b = UP(X1, Z1, lift), A = [a[0], a[1] - h], B = [b[0], b[1] - h];
+        let s = poly([a, b, B, A], f, 'stroke="#5e5a54" stroke-width=".25"');
+        for (let k = 1; k < h / 2.2; k++) { const t = k * 2.2; s += ln([[a[0], a[1] - t], [b[0], b[1] - t]], "rgba(60,56,50,.45)", 0.2);
+          const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3)); for (let i = 0; i < n; i++) { const u = (i + (k % 2) * 0.5) / n; if (u > 1) continue; s += ln([[a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - t], [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - t + 2.2]], "rgba(60,56,50,.35)", 0.18); } }
+        return s + ln([A, B], PIERRE_C, 0.9); };
+      // tour ronde : fût cylindrique, assises, toit d'ardoise conique ou créneaux
+      const tourR = (X, Z, r, h, lift, toit) => { const [x, y0] = UP(X, Z, lift), y = y0, ry = r * 0.3, top = y - h;
+        let s = `<path d="M${n1(x - r)} ${n1(top)} V${n1(y)} A${n1(r)} ${n1(ry)} 0 0 0 ${n1(x + r)} ${n1(y)} V${n1(top)} Z" fill="${PIERRE}" stroke="#5e5a54" stroke-width=".25"/>`
+          + `<path d="M${n1(x + r * 0.25)} ${n1(top)} V${n1(y + ry * 0.95)} A${n1(r)} ${n1(ry)} 0 0 0 ${n1(x + r)} ${n1(y)} V${n1(top)} Z" fill="${PIERRE_F}" opacity=".7"/>`;
+        for (let k = 1; k < h / 2.2; k++) s += `<path d="M${n1(x - r)} ${n1(y - k * 2.2)} A${n1(r)} ${n1(ry)} 0 0 0 ${n1(x + r)} ${n1(y - k * 2.2)}" stroke="rgba(60,56,50,.4)" stroke-width=".2" fill="none"/>`;
+        s += `<rect x="${n1(x - r * 0.15)}" y="${n1(top + h * 0.3)}" width="${n1(r * 0.3)}" height="${n1(h * 0.16)}" fill="#2a2628"/>`;
+        if (toit) { const th = r * 1.55; s += `<path d="M${n1(x - r - 1)} ${n1(top)} L${n1(x)} ${n1(top - th)} L${n1(x + r + 1)} ${n1(top)} A${n1(r + 1)} ${n1(ry + .4)} 0 0 1 ${n1(x - r - 1)} ${n1(top)} Z" fill="#56606e" stroke="#2e343e" stroke-width=".25"/>`
+            + `<path d="M${n1(x)} ${n1(top - th)} L${n1(x + r + 1)} ${n1(top)} A${n1(r + 1)} ${n1(ry + .4)} 0 0 1 ${n1(x + r * 0.2)} ${n1(top + ry + .3)} Z" fill="#3e4652"/>`
+            + [0.35, 0.6, 0.82].map((t) => `<path d="M${n1(x - (r + 1) * t)} ${n1(top - th * (1 - t))} L${n1(x + (r + 1) * t)} ${n1(top - th * (1 - t))}" stroke="rgba(20,24,30,.35)" stroke-width=".2"/>`).join("")
+            + `<path d="M${n1(x)} ${n1(top - th)} v-2.2" stroke="#3a3a3e" stroke-width=".35"/>`; }
+        else { s += `<ellipse cx="${n1(x)}" cy="${n1(top)}" rx="${n1(r)}" ry="${n1(ry)}" fill="${PIERRE_C}"/>` + [-0.7, -0.25, 0.2, 0.65].map((u) => `<rect x="${n1(x + u * r - 0.6)}" y="${n1(top - 1.4)}" width="1.3" height="1.6" fill="${PIERRE}"/>`).join(""); }
+        return s; };
+      // bloc de courtine crénelé (face, dessus, assises, créneaux), posé à la hauteur lift
+      const bloc = (X, Z, w, d, h, lift) => { const a = UP(X - w / 2, Z + d / 2, lift), b = UP(X + w / 2, Z + d / 2, lift);
+        let s = `<g transform="translate(0 -${lift})">${cube(X, Z, w, h, d, PIERRE, PIERRE_C, false)}</g>`;
+        for (let k = 1; k < h / 2.2; k++) s += ln([[a[0], a[1] - k * 2.2], [b[0], b[1] - k * 2.2]], "rgba(60,56,50,.4)", 0.2);
+        for (let u = a[0] + 0.4; u < b[0] - 1.2; u += 2.6) s += `<rect x="${n1(u)}" y="${n1(a[1] - h - 1.5)}" width="1.4" height="1.6" fill="${PIERRE}" stroke="#6a665e" stroke-width=".15"/>`;
+        return s; };
+      // maison à colombages (crépi, pans de bois, toit de tuiles brunes)
+      const colombage = (X, Z, w, h, lift) => { const a = UP(X - w / 2, Z, lift), b = UP(X + w / 2, Z, lift), c = [(a[0] + b[0]) / 2, a[1] - h - w * 0.45];
+        return poly([a, b, [b[0], b[1] - h], [a[0], a[1] - h]], "#efe6d2", 'stroke="#4a3220" stroke-width=".5"')
+          + ln([[a[0], a[1] - h / 2], [b[0], b[1] - h / 2]], "#4a3220", 0.45) + ln([[a[0], a[1]], [(a[0] + b[0]) / 2, a[1] - h / 2], [b[0], b[1]]], "#4a3220", 0.4) + ln([[(a[0] + b[0]) / 2, a[1]], [(a[0] + b[0]) / 2, a[1] - h]], "#4a3220", 0.45)
+          + `<rect x="${n1(a[0] + w * 0.15)}" y="${n1(a[1] - h * 0.9)}" width="${n1(w * 0.18)}" height="${n1(h * 0.28)}" fill="#3a4048"/><rect x="${n1(b[0] - w * 0.33)}" y="${n1(b[1] - h * 0.9)}" width="${n1(w * 0.18)}" height="${n1(h * 0.28)}" fill="#3a4048"/>`
+          + poly([[a[0] - 1, a[1] - h], [b[0] + 1, b[1] - h], c], "#8a4a32", 'stroke="#5a2e1e" stroke-width=".3"') + poly([[b[0] + 1, b[1] - h], c, [c[0] + 2, c[1] - 1.4], [b[0] + 2.4, b[1] - h - 1.4]], "#6a3624"); };
+      // le château étagé, sur son socle rocheux, au fond du tapis
+      const rocS = (() => { let s = om(6, 40, 46, 0.3) + plat(6, 31, 82, 20, 0, "#7e7a72", 3, "#5e5a54"); for (let i = 0; i < 16; i++) { const [x, y] = P(-34 + i * 5.2, 41); s += `<path d="M${n1(x - 2.6)} ${n1(y)} l.6 -${n1(2 + rn(i) * 1.4)} l2.4 -.6 l2.2 .8 l.2 ${n1(1.6 + rn(i + 3))} Z" fill="${["#86827a", "#6e6a62", "#928e86"][i % 3]}"/>`; } return s; })();
+      let chateau = rocS + tourR(-29, 24, 4, 12, 3, true) + tourR(41, 24, 4, 12, 3, true) + bloc(6, 30, 70, 13, 8, 3);
+      chateau += bloc(6, 27, 40, 8, 6, 11) + tourR(6, 27, 7, 8, 17, true) + tourR(-10, 29, 3.2, 5, 17, false) + tourR(22, 29, 3.2, 5, 17, false);
+      // pont couvert (de la tour avant gauche au second étage), porte et escalier d'entrée
+      chateau += (() => { const a = UP(-26, 33, 13), b = UP(-14, 33, 13); return poly([a, b, [b[0], b[1] - 3.2], [a[0], a[1] - 3.2]], "#8a6a4a", 'stroke="#4a3220" stroke-width=".3"') + [0.25, 0.5, 0.75].map((u) => `<rect x="${n1(a[0] + (b[0] - a[0]) * u - .6)}" y="${n1(a[1] - 2.6)}" width="1.2" height="1.4" fill="#2a2420"/>`).join("") + poly([[a[0] - 1, a[1] - 3.2], [b[0] + 1, b[1] - 3.2], [b[0], b[1] - 5.6], [a[0], a[1] - 5.6]], "#56606e"); })();
+      chateau += (() => { const [x, y] = UP(6, 36.5, 3); return `<path d="M${n1(x - 3)} ${n1(y)} v-4.2 a3 2.4 0 0 1 6 0 v4.2 Z" fill="#2a2420"/><path d="M${n1(x - 3)} ${n1(y - 4.2)} a3 2.4 0 0 1 6 0" stroke="${PIERRE_C}" stroke-width=".6" fill="none"/>`; })()
+        + [0, 1, 2].map((k) => rr(6, 42 - k * 1.6, 8 - k, 1.8, 0, k % 2 ? "#a8a49a" : "#b8b4aa", 'stroke="#6e6a62" stroke-width=".2"', 3 - k)).join("");
+      chateau += [[-18, 36.4, 0.9], [30, 36.4, 0.9]].map(([X, Z]) => { const [x, y] = UP(X, Z, 6); return `<rect x="${n1(x - .5)}" y="${n1(y - 2.4)}" width="1" height="2.4" fill="#1e1a1c"/>`; }).join("")
+        + tourR(-29, 37, 4.5, 12, 3, true) + tourR(41, 37, 4.5, 12, 3, true) + colombage(-18, 35, 8, 5, 11) + colombage(32, 35, 8, 5, 11);
+      // le donjon : niveaux, sols, grotte (en contrebas), bassin d'eau verte
+      const grotte = [P(-58, 52), P(-46, 48), P(-30, 50), P(-20, 56), P(-19, 70), P(-22, 86), P(-28, 98), P(-44, 99), P(-56, 92), P(-59, 74)];
+      carte += poly(grotte, "#5e5850", 'stroke="#3e3a34" stroke-width=".4"');
+      for (let i = 0; i < 40; i++) { const [x, y] = P(-55 + rn(i * 2.1) * 33, 54 + rn(i * 3.7) * 42); carte += `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(1 + rn(i) * 2.4)}" ry="${n1(.4 + rn(i + 2) * .6)}" fill="${["#6a645a", "#544e46", "#726c62"][i % 3]}"/>`; }
+      carte += (() => { const [x, y] = P(-39, 76); return `<ellipse cx="${n1(x)}" cy="${n1(y + .4)}" rx="11.6" ry="3.6" fill="#3e3a34"/><ellipse cx="${n1(x)}" cy="${n1(y)}" rx="10.6" ry="3.1" fill="#2e6a4a"/><ellipse cx="${n1(x - 2)}" cy="${n1(y - .5)}" rx="6" ry="1.4" fill="#4a8a62"/><ellipse cx="${n1(x + 3)}" cy="${n1(y - .3)}" rx="2.4" ry=".5" fill="#9ad0aa" opacity=".8"/>`; })();
+      // salle à piliers surélevée, couloir, tour ronde, cellule (dalles de pierre, chacune sa teinte)
+      const dalles = (X0, Z0, X1, Z1, lift, q) => { let s = ""; for (let X = X0; X < X1 - 0.1; X += 5) for (let Z = Z0; Z < Z1 - 0.1; Z += 5) { const v = rn(X * 0.7 + Z * 1.3 + q);
+        s += poly([UP(X, Z, lift), UP(Math.min(X + 5, X1), Z, lift), UP(Math.min(X + 5, X1), Math.min(Z + 5, Z1), lift), UP(X, Math.min(Z + 5, Z1), lift)], ["#cfc8b6", "#c4bca8", "#d8d2c2", "#bcb4a0"][Math.floor(v * 4)], 'stroke="#958e7e" stroke-width=".18"'); } return s; };
+      carte += plat(4, 63, 40, 30, 0, "#c8c0ac", 2.5, "#76706a") + dalles(-16, 48, 24, 78, 2.5, 1) + plat(28, 63, 8, 6, 0, "#c8c0ac", 2.5, "#76706a") + dalles(24, 60, 32, 66, 2.5, 2)
+        + plat(41, 85, 20, 18, 0, "#c8c0ac", 2.5, "#76706a") + dalles(31, 76, 51, 94, 2.5, 3);
+      carte += (() => { const [x, y] = UP(40, 63, 0); return `<ellipse cx="${n1(x + 1)}" cy="${n1(y + 1.6)}" rx="10.4" ry="3.4" fill="rgba(0,0,0,.3)"/><ellipse cx="${n1(x)}" cy="${n1(y)}" rx="10" ry="3.2" fill="#76706a"/><ellipse cx="${n1(x)}" cy="${n1(y - 2.5)}" rx="10" ry="3.2" fill="#c4bca8" stroke="#958e7e" stroke-width=".2"/>`
+        + [1, 2, 3].map((k) => `<ellipse cx="${n1(x)}" cy="${n1(y - 2.5)}" rx="${n1(k * 3)}" ry="${n1(k * 0.95)}" fill="none" stroke="#958e7e" stroke-width=".18"/>`).join(""); })();
+      // marches de la grotte à la salle
+      carte += [0, 1, 2].map((k) => rr(-20 + k * 1.4, 69, 2.2, 6, 0, k % 2 ? "#a8a090" : "#b8b0a0", 'stroke="#6e6a62" stroke-width=".2"', 0.8 + k * 0.85)).join("");
+      // pièges et taches au sol, torches au mur
+      carte += (() => { const [x, y] = UP(8, 75, 2.5); return `<rect x="${n1(x - 2)}" y="${n1(y - .7)}" width="4" height="1.4" fill="none" stroke="#b8302a" stroke-width=".3"/>`; })();
+      // murs du donjon : ceux du fond (avant les figurines) et ceux de devant (bas, après)
+      const rocher = (X, Z, h, k) => { const [x, y] = P(X, Z), w = 2.6 + rn(k) * 2; return `<path d="M${n1(x - w)} ${n1(y)} q-.6 -${n1(h * 0.6)} ${n1(w * 0.5)} -${n1(h)} q${n1(w * 0.8)} -${n1(h * 0.2)} ${n1(w * 1.3)} ${n1(h * 0.3)} q.6 ${n1(h * 0.4)} ${n1(w * 0.2)} ${n1(h * 0.7)} Z" fill="${["#6e685e", "#5e584e", "#7a7468"][k % 3]}" stroke="#3e3a34" stroke-width=".25"/><path d="M${n1(x - w * 0.4)} ${n1(y - h * 0.85)} q${n1(w * 0.6)} -${n1(h * 0.15)} ${n1(w * 1.1)} ${n1(h * 0.25)}" stroke="#968e80" stroke-width=".4" fill="none"/>`; };
+      let fond = "";
+      for (let i = 0; i < 9; i++) fond += rocher(-57 + i * 4.4, 50 - Math.sin(i * 0.6) * 2.4, 2.6 + rn(i + 3) * 3.4, i);
+      for (let i = 0; i < 9; i++) fond += rocher(-59 + Math.sin(i) * 1.4, 55 + i * 4.6, 2.4 + rn(i + 8) * 3.2, i + 4);
+      fond += murD(-16, 48, 0, 48, 6, 2.5) + murD(10, 48, 24, 48, 6, 2.5) + murD(-16, 48, -16, 66, 6, 2.5) + murD(-16, 72, -16, 78, 6, 2.5)
+        + murD(24, 48, 24, 60, 6, 2.5) + murD(24, 66, 24, 78, 6, 2.5) + murD(24, 60, 32, 60, 4.5, 2.5) + murD(30, 76, 51, 76, 6, 2.5) + murD(51, 76, 51, 94, 6, 2.5);
+      fond += (() => { const [x, y] = UP(40, 63, 2.5); let s = `<path d="M${n1(x - 10)} ${n1(y)} V${n1(y - 7)} A10 3.2 0 0 1 ${n1(x + 10)} ${n1(y - 7)} V${n1(y)} A10 3.2 0 0 0 ${n1(x - 10)} ${n1(y)} Z" fill="${PIERRE}" stroke="#5e5a54" stroke-width=".25"/>`;
+        for (let k = 1; k < 3; k++) s += `<path d="M${n1(x - 10)} ${n1(y - k * 2.3)} A10 3.2 0 0 1 ${n1(x + 10)} ${n1(y - k * 2.3)}" stroke="rgba(60,56,50,.4)" stroke-width=".2" fill="none"/>`;
+        return s + `<path d="M${n1(x - 10)} ${n1(y - 7)} A10 3.2 0 0 1 ${n1(x + 10)} ${n1(y - 7)}" stroke="${PIERRE_C}" stroke-width=".9" fill="none"/>`; })();
+      // torches au mur du fond de la salle (flamme = seule lumière)
+      fond += [-10, 18].map((X) => { const [x, y] = UP(X, 48, 7); return `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="2.6" ry="1.6" fill="rgba(255,170,70,.28)"/><rect x="${n1(x - .3)}" y="${n1(y)}" width=".6" height="2" fill="#3a2a1a"/><path d="M${n1(x - .7)} ${n1(y)} q.7 -2.2 .7 -2.2 q.7 1.2 .7 2.2 Z" fill="#f09030"/>`; }).join("");
+      const devantD = murD(-16, 78, 2, 78, 2.6, 2.5) + murD(10, 78, 24, 78, 2.6, 2.5) + murD(24, 66, 32, 66, 2.6, 2.5) + murD(30, 94, 51, 94, 2.6, 2.5) + murD(30, 76, 30, 82, 6, 2.5)
+        + (() => { const [x, y] = UP(40, 63, 2.5); return `<path d="M${n1(x - 10)} ${n1(y)} V${n1(y - 2.6)} A10 3.2 0 0 0 ${n1(x + 10)} ${n1(y - 2.6)} V${n1(y)} A10 3.2 0 0 1 ${n1(x - 10)} ${n1(y)} Z" fill="${PIERRE}" stroke="#5e5a54" stroke-width=".25"/><path d="M${n1(x - 10)} ${n1(y - 2.6)} A10 3.2 0 0 0 ${n1(x + 10)} ${n1(y - 2.6)}" stroke="${PIERRE_C}" stroke-width=".8" fill="none"/>`; })()
+        + (() => { const a = UP(30, 82, 2.5), b = UP(30, 92, 2.5); let s = ""; for (let k = 0; k <= 5; k++) { const u = k / 5; s += `<path d="M${n1(a[0] + (b[0] - a[0]) * u)} ${n1(a[1] + (b[1] - a[1]) * u)} v-5.6" stroke="#2e2e32" stroke-width=".45"/>`; }
+          return s + ln([[a[0], a[1] - 4.6], [b[0], b[1] - 4.6]], "#2e2e32", 0.45) + ln([[a[0], a[1] - 2], [b[0], b[1] - 2]], "#2e2e32", 0.35); })()
+        + [0, 1, 2, 3, 4, 5, 6].map((i) => rocher(-56 + i * 5.4, 98 - Math.sin(i * 0.8) * 2, 2 + rn(i + 20) * 1.6, i + 9)).join("");
+      // éléments debout (triés du fond vers l'avant) : piliers, escalier en colimaçon, autel, stalagmites, coffre, héros
+      const pilier = (X, Z) => { const [x, y] = UP(X, Z, 2.5); return `<rect x="${n1(x - 1.4)}" y="${n1(y - 8.6)}" width="2.8" height="8.6" fill="${PIERRE}" stroke="#5e5a54" stroke-width=".2"/><rect x="${n1(x + .3)}" y="${n1(y - 8.6)}" width="1.1" height="8.6" fill="${PIERRE_F}" opacity=".7"/><rect x="${n1(x - 1.9)}" y="${n1(y - 9.4)}" width="3.8" height="1" fill="${PIERRE_C}"/><rect x="${n1(x - 1.9)}" y="${n1(y - 1)}" width="3.8" height="1" fill="${PIERRE_C}"/>`; };
+      const D = [];
+      [[-9, 55], [17, 55], [-9, 73], [17, 73]].forEach(([X, Z]) => D.push([Z, pilier(X, Z)]));
+      D.push([61, (() => { const [x, y] = UP(38, 61, 2.5); return [0, 1, 2, 3, 4, 5].map((k) => { const a = k * 1.05, r = 4.2; return `<path d="M${n1(x)} ${n1(y - k * 1.1)} L${n1(x + Math.cos(a) * r)} ${n1(y - k * 1.1 + Math.sin(a) * r * 0.32)} L${n1(x + Math.cos(a + 0.9) * r)} ${n1(y - k * 1.1 + Math.sin(a + 0.9) * r * 0.32)} Z" fill="${k % 2 ? "#a8a090" : "#b8b0a0"}" stroke="#6e6a62" stroke-width=".15"/>`; }).join("") + `<rect x="${n1(x - .5)}" y="${n1(y - 7)}" width="1" height="7" fill="${PIERRE_F}"/>`; })()]);
+      D.push([67, `<g transform="translate(0 -2.5)">${cube(44, 66, 5, 3, 3, "#8a867e", "#a6a298")}</g>` + (() => { const [x, y] = UP(44, 67.5, 2.5); return `<path d="M${n1(x - 1.4)} ${n1(y - 3)} h2.8 v2.4 h-2.8 Z" fill="#8a2420"/><circle cx="${n1(x - 1.6)}" cy="${n1(y - 4)}" r=".5" fill="#f09030"/><circle cx="${n1(x + 1.6)}" cy="${n1(y - 4)}" r=".5" fill="#f09030"/>`; })()]);
+      [[-50, 90, 6], [-28, 60, 5], [-53, 62, 4], [-24, 84, 4]].forEach(([X, Z, h]) => { const [x, y] = P(X, Z); D.push([Z, `<path d="M${n1(x - 1.4)} ${n1(y)} L${n1(x)} ${n1(y - h)} L${n1(x + 1.4)} ${n1(y)} Z" fill="#7a7468"/><path d="M${n1(x)} ${n1(y - h)} L${n1(x + 1.4)} ${n1(y)} h-.8 Z" fill="#5e584e"/>`]); });
+      D.push([86, `<g transform="translate(0 -2.5)">${(() => { const [x, y] = P(42, 86); return om(42, 86, 3) + `<rect x="${n1(x - 2.4)}" y="${n1(y - 2.6)}" width="4.8" height="2.6" fill="#7a4a24"/><path d="M${n1(x - 2.4)} ${n1(y - 2.6)} l.6 -2 h3.6 l.6 2 Z" fill="#8a5a2e"/><rect x="${n1(x - 2)}" y="${n1(y - 3.1)}" width="4" height=".7" fill="#d8a838"/><rect x="${n1(x - .5)}" y="${n1(y - 2.4)}" width="1" height="1" fill="#e8c860"/>`; })()}</g>`]);
+      D.push([93, (() => { const [x, y] = P(-30, 93); return poly([[x, y - 3.4], [x + 2.2, y - 2.2], [x + 2.2, y - .2], [x, y + .6], [x - 2.2, y - .2], [x - 2.2, y - 2.2]], "#7a3ad0") + poly([[x - 1.3, y - 1.2], [x + 1.3, y - 1.2], [x, y - 3]], "#a87ae8"); })()]);
       // les figurines sur la carte : cinq héros et le boss (dessinées du fond vers l'avant)
       const socle = (x, y, r = 2.6) => `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${r}" ry="${n1(r * 0.36)}" fill="#1e1e22"/><ellipse cx="${n1(x)}" cy="${n1(y - .4)}" rx="${n1(r - .2)}" ry="${n1(r * 0.3)}" fill="#4a4a4e"/>`;
       const peau = "#e8c4a4";
@@ -17802,7 +17876,7 @@ FETES2D["saison:halloween"] = (() => {
         else s += `<path d="M${n1(x - 1.6)} ${n1(y - .6)} v-2.6 h3.2 v2.6 Z" fill="#8a8a92" ${T}/><path d="M${n1(x - 2.2)} ${n1(y - .8)} l.6 -7.2 h3.2 l.6 7.2 Z" fill="#f4f0e6" ${T}/><path d="M${n1(x - 2.1)} ${n1(y - 1.1)} h4.2 M${n1(x)} ${n1(y - 1.1)} v-6.6" stroke="#d8b040" stroke-width=".35"/><circle cx="${n1(x)}" cy="${n1(y - 9)}" r="1.4" fill="${peau}"/><path d="M${n1(x - 1.4)} ${n1(y - 9.4)} q1.4 -1.6 2.8 0" fill="#7a5a3a"/><path d="M${n1(x - .9)} ${n1(y - 8.3)} q.9 1 1.8 0" fill="#7a5a3a"/><circle cx="${n1(x - 2.7)}" cy="${n1(y - 5)}" r="2.1" fill="#f4f0e6" stroke="#d8b040" stroke-width=".45"/><circle cx="${n1(x - 2.7)}" cy="${n1(y - 5)}" r=".8" fill="#e0b030"/>` + Array.from({ length: 8 }, (_, i) => { const a = i * 0.785; return `<path d="M${n1(x - 2.7 + Math.cos(a) * 1)} ${n1(y - 5 + Math.sin(a) * 1)} l${n1(Math.cos(a) * .5)} ${n1(Math.sin(a) * .5)}" stroke="#e0b030" stroke-width=".25"/>`; }).join("") + `<path d="M${n1(x + 2.4)} ${n1(y - 4)} L${n1(x + 3)} ${n1(y - 9)}" stroke="#d8b040" stroke-width=".6"/><circle cx="${n1(x + 3)}" cy="${n1(y - 9.5)}" r="1.1" fill="#e8c040" ${T}/><path d="M${n1(x + 1.8)} ${n1(y - 9.5)} h2.4 M${n1(x + 3)} ${n1(y - 10.7)} v2.4" stroke="#b89020" stroke-width=".35"/>`;
         return s; };
       // le boss : un dragon rouge (générique) sur un rocher, ailes déployées, long cou, cornes, ventre clair
-      const boss = () => { const [X, Z] = M(12, 1.6), [x, y] = P(X, Z), R = "#c42a22", Rc = "#e8503e", Rf = "#7a1814", O = "#f4e8c8", B = "#f0d8a8";
+      const boss = (X, Z) => { const [x, y] = P(X, Z), R = "#c42a22", Rc = "#e8503e", Rf = "#7a1814", O = "#f4e8c8", B = "#f0d8a8";
         return om(X, Z, 7, 0.45) + socle(x, y, 6.2) + `<path d="M${n1(x - 5.4)} ${n1(y - .6)} l1.4 -2.6 l2.6 -.8 l1.8 1 l2.4 -1.4 l2.4 1.2 l.8 2.6 Z" fill="#8a8a90" ${T}/><path d="M${n1(x - 3.6)} ${n1(y - 3.2)} l1.8 -.6 l1 .8" stroke="#b8b8bc" stroke-width=".35" fill="none"/>`
           + `<path d="M${n1(x - 3)} ${n1(y - 13)} q-6 -4 -11 -15 q3 1 4.6 -.6 q1 3 3 2.6 q0 3 2.4 3 q-.4 4 2 6 Z" fill="${Rf}" ${T}/><path d="M${n1(x - 3.4)} ${n1(y - 13.4)} L${n1(x - 13.6)} ${n1(y - 27.6)} M${n1(x - 3.6)} ${n1(y - 13.2)} L${n1(x - 9)} ${n1(y - 25.6)} M${n1(x - 3.4)} ${n1(y - 13)} L${n1(x - 6.6)} ${n1(y - 22.6)}" stroke="#d84a3a" stroke-width=".45"/>`
           + `<path d="M${n1(x + 3)} ${n1(y - 13)} q6 -4 11 -15 q-3 1 -4.6 -.6 q-1 3 -3 2.6 q0 3 -2.4 3 q.4 4 -2 6 Z" fill="${Rf}" ${T}/><path d="M${n1(x + 3.4)} ${n1(y - 13.4)} L${n1(x + 13.6)} ${n1(y - 27.6)} M${n1(x + 3.6)} ${n1(y - 13.2)} L${n1(x + 9)} ${n1(y - 25.6)} M${n1(x + 3.4)} ${n1(y - 13)} L${n1(x + 6.6)} ${n1(y - 22.6)}" stroke="#d84a3a" stroke-width=".45"/>`
@@ -17812,10 +17886,9 @@ FETES2D["saison:halloween"] = (() => {
           + `<path d="M${n1(x - 1.2)} ${n1(y - 14)} q-.6 -4 1.4 -7.4 l1.8 .4 q-1.6 3.4 -.6 7 Z" fill="${R}" ${T}/><path d="M${n1(x - 2.2)} ${n1(y - 21.4)} q1.6 -2.4 4.4 -1.4 l2.6 1.4 l-.4 1.2 l-2.4 -.2 l-1.2 1.2 q-2 .4 -3 -1 Z" fill="${Rc}" ${T}/><path d="M${n1(x + 2.4)} ${n1(y - 19.6)} l1.6 .2 l-1 .8 Z" fill="#40100c"/>`
           + `<path d="M${n1(x - 1.4)} ${n1(y - 22.2)} l-1.8 -2.6 l.4 2.8 Z M${n1(x + .2)} ${n1(y - 22.6)} l-.4 -3 l1.2 2.8 Z" fill="${O}"/><circle cx="${n1(x + .9)}" cy="${n1(y - 21)}" r=".4" fill="#ffd030"/><path d="M${n1(x - 2.4)} ${n1(y - 20.8)} l-1.2 .8 l1 .2" stroke="${O}" stroke-width=".3" fill="none"/>`
           + `<path d="M${n1(x - 2.8)} ${n1(y - 9.6)} l-2 2.4 l.8 .2 M${n1(x + 2.8)} ${n1(y - 9.6)} l2 2.4 l-.8 .2" stroke="${R}" stroke-width="1" fill="none"/>`; };
-      const coffre = (() => { const [X, Z] = M(13.6, 0.9), [x, y] = P(X, Z); return om(X, Z, 3) + `<rect x="${n1(x - 2.4)}" y="${n1(y - 2.6)}" width="4.8" height="2.6" fill="#7a4a24"/><path d="M${n1(x - 2.4)} ${n1(y - 2.6)} l.6 -2 h3.6 l.6 2 Z" fill="#8a5a2e"/><rect x="${n1(x - 2)}" y="${n1(y - 3.1)}" width="4" height=".7" fill="#f0d060"/><rect x="${n1(x - 2.4)}" y="${n1(y - 1.6)}" width="4.8" height=".4" fill="#d8b040"/>`; })();
-      const echelle = (sx, sy, k, f) => { const [x, y] = MP(sx, sy); return `<g transform="translate(${n1(x)} ${n1(y)}) scale(${k}) translate(${n1(-x)} ${n1(-y)})">${f}</g>`; };
-      const figs = [[12, 1.6, echelle(12, 1.6, 0.85, boss())], [13.6, 0.9, coffre], ...[[10.3, 6.2, 0], [7.3, 8.3, 1], [12.7, 8.1, 2], [11.9, 5.4, 3], [8.8, 7.2, 4]].map(([a, b, k]) => [a, b, echelle(a, b, 1.3, heros(a, b, k))])].sort((u, v) => u[1] - v[1]).map((v) => v[2]).join("");
-      const d20 = (() => { const [x, y] = MP(6.4, 9.3); return poly([[x, y - 3.4], [x + 2.2, y - 2.2], [x + 2.2, y - .2], [x, y + .6], [x - 2.2, y - .2], [x - 2.2, y - 2.2]], "#7a3ad0") + poly([[x - 1.3, y - 1.2], [x + 1.3, y - 1.2], [x, y - 3]], "#a87ae8"); })();
+      const dragon = (() => { const X = 16, Z = 35, [x, y] = UP(X, Z, 11); return `<g transform="translate(0 -11) translate(${n1(x)} ${n1(y + 11)}) scale(.55) translate(${n1(-x)} ${n1(-y - 11)})">${boss(X, Z)}</g>`; })();
+      const figs = D.concat([[4, 60, 0], [-3, 65, 3], [9, 67, 4], [1, 72, 1], [17, 64, 2]].map(([X, Z, k]) => { const [x, y] = UP(X, Z, 2.5);
+        return [Z, `<g transform="translate(0 -2.5) translate(${n1(x)} ${n1(y + 2.5)}) scale(1.05) translate(${n1(-x)} ${n1(-y - 2.5)})">${heros((X + 59) / 6.75, (Z - 29) / 6.18, k)}</g>`]; })).sort((u, v) => u[0] - v[0]).map((v) => v[1]).join("");
       // dés polyédriques
       const dp = (X, Z, f, c, t) => { const [x, y] = P(X, Z), S = 2.2; const fs = { 20: [[[0, -1.15], [1, -0.55], [1, 0.55], [0, 1.1], [-1, 0.55], [-1, -0.55]], [[-0.6, 0.2], [0.6, 0.2], [0, -0.85]]], 12: [[[0, -1.1], [1.05, -0.35], [0.65, 0.95], [-0.65, 0.95], [-1.05, -0.35]], [[0, -0.5], [0.45, -0.15], [0.3, 0.4], [-0.3, 0.4], [-0.45, -0.15]]], 10: [[[0, -1.2], [1, -0.1], [0, 1], [-1, -0.1]], [[-1, -0.1], [0, 0.3], [1, -0.1]]], 8: [[[0, -1.2], [1, 0], [0, 1.1], [-1, 0]], [[-1, 0], [1, 0]]], 4: [[[0, -1.25], [1.1, 0.8], [-1.1, 0.8]], [[0, -1.25], [0.2, 0.8]]] }[f];
         if (f === 6) return de(X, Z, 3.4, c, t, "#fff", 5); const [o, i] = fs, Q = (p) => [x + p[0] * S, y - S * 1.1 + p[1] * S];
@@ -17831,14 +17904,31 @@ FETES2D["saison:halloween"] = (() => {
         return f + "</g>"; };
       const crayon = (X, Z, a, c) => rr(X + 1, Z + 1.6, 24, 1.8, a, "rgba(0,0,0,.25)") + rr(X, Z, 22, 1.8, a, c, "", 1) + rr(X + 11.8 * Math.cos(a), Z + 11.8 * Math.sin(a), 2.2, 1.8, a, "#e89aa8", "", 1) + rr(X - 12 * Math.cos(a), Z - 12 * Math.sin(a), 2.4, 1.2, a, "#e8c89a", "", 1);
       const jetons = (X, Z, n) => Array.from({ length: n }, (_, k) => { const [x, y] = P(X + k * 3, Z + (k % 2)); return `<ellipse cx="${n1(x)}" cy="${n1(y - .4)}" rx="1.4" ry=".7" fill="#d82a30"/><ellipse cx="${n1(x - .4)}" cy="${n1(y - .7)}" rx=".5" ry=".25" fill="#ffb0b0"/>`; }).join("");
-      // le paravent à quatre volets (zigzag), illustré côté joueurs : nuit, lune, montagnes, tour, forêt, rivière
-      const pv = [P(-128, 24), P(-112, 42), P(-118, 62), P(-100, 80), P(-106, 100)], HV = 24;
-      let paravent = poly([pv[0], pv[1], pv[2], pv[3], pv[4], [pv[4][0] + 6, pv[4][1] + 3], [pv[0][0] + 6, pv[0][1] + 3]], "rgba(0,0,0,.25)");
-      for (let k = 0; k < 4; k++) { const a = pv[k], b = pv[k + 1], Lp = (u, v) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - HV * v];
-        paravent += poly([a, b, Lp(1, 1), Lp(0, 1)], "#2a2440") + poly([Lp(0, 1), Lp(1, 1), Lp(1, 0.55), Lp(0, 0.55)], "#3a3460")
-          + poly([Lp(0, 0.3), Lp(0.4, 0.7 - (k % 2) * 0.1), Lp(1, 0.32), Lp(1, 0), Lp(0, 0)], "#3e3e5e") + poly([Lp(0, 0.18), Lp(1, 0.16), Lp(1, 0), Lp(0, 0)], "#1e3a2a")
-          + (k === 1 ? `<circle cx="${n1(Lp(0.6, 0.84)[0])}" cy="${n1(Lp(0.6, 0.84)[1])}" r="1.8" fill="#f4e8b8"/>` : "") + (k === 2 ? poly([Lp(0.45, 0.4), Lp(0.55, 0.4), Lp(0.55, 0.68), Lp(0.5, 0.76), Lp(0.45, 0.68)], "#1a1622") : "")
-          + poly([Lp(0.06, 0.06), Lp(0.94, 0.06), Lp(0.94, 0.94), Lp(0.06, 0.94)], "none", 'stroke="#d8b860" stroke-width=".45"'); }
+      // le paravent du meneur, massif, en bois sombre (trois volets, vus côté joueurs) : planches usées, bandes et coins de
+      // fer forgé, rivets, charnières ; au centre une tête de dragon sculptée qui tient un anneau de heurtoir ; sur les volets
+      // latéraux des crânes noirs enchevêtrés aux orbites qui rougeoient à peine. Aucun texte.
+      const pv = [P(-143, 46), P(-125, 33), P(-102, 39), P(-82, 28)], HV = 32;
+      let paravent = poly([pv[0], pv[1], pv[2], pv[3], [pv[3][0] + 7, pv[3][1] + 3], [pv[0][0] + 7, pv[0][1] + 3]], "rgba(0,0,0,.3)");
+      for (let k = 0; k < 3; k++) { const a = pv[k], b = pv[k + 1], Lp = (u, v) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - HV * v];
+        paravent += poly([a, b, Lp(1, 1), Lp(0, 1)], k === 1 ? "#3e2a1c" : "#36261a", 'stroke="#120c08" stroke-width=".5"');
+        for (let i = 1; i < 5; i++) paravent += ln([Lp(i / 5, 0.02), Lp(i / 5, 0.98)], "#1e140c", 0.4);
+        for (let i = 0; i < 9; i++) { const u = 0.05 + rn(i + k * 9) * 0.9, v = 0.1 + rn(i * 3 + k) * 0.8; paravent += ln([Lp(u, v), Lp(u + 0.03, v + 0.14)], "rgba(120,86,56,.35)", 0.25); }
+        [0.1, 0.9].forEach((v) => { paravent += poly([Lp(0, v - 0.035), Lp(1, v - 0.035), Lp(1, v + 0.035), Lp(0, v + 0.035)], "#18181a") + [0.08, 0.3, 0.5, 0.7, 0.92].map((u) => { const [x, y] = Lp(u, v); return `<circle cx="${n1(x)}" cy="${n1(y)}" r=".42" fill="#6a6a70"/>`; }).join(""); });
+        [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([u, v]) => { const du = u ? -0.14 : 0.14, dv = v ? -0.1 : 0.1; paravent += poly([Lp(u, v), Lp(u + du, v), Lp(u, v + dv)], "#141416"); });
+        if (k === 1) { const [x, y] = Lp(0.5, 0.55);
+          paravent += `<ellipse cx="${n1(x)}" cy="${n1(y + 1)}" rx="6.4" ry="8" fill="#22160e"/>`
+            + `<path d="M${n1(x - 3)} ${n1(y - 5)} q-4 -3 -3 -8 q1 3 4.4 5 Z M${n1(x + 3)} ${n1(y - 5)} q4 -3 3 -8 q-1 3 -4.4 5 Z" fill="#a08850" stroke="#3a2c18" stroke-width=".25"/>`
+            + `<path d="M${n1(x - 4.6)} ${n1(y - 4)} q4.6 -3 9.2 0 l-1 5 l-1.6 3.6 h-4 l-1.6 -3.6 Z" fill="#4a3c2c" stroke="#1a120a" stroke-width=".3"/>`
+            + `<path d="M${n1(x - 5.4)} ${n1(y - 3)} l-1.8 1.4 l1.6 .2 l-1.2 1.8 l1.8 -.6 M${n1(x + 5.4)} ${n1(y - 3)} l1.8 1.4 l-1.6 .2 l1.2 1.8 l-1.8 -.6" stroke="#5a4a36" stroke-width=".5" fill="none"/>`
+            + `<path d="M${n1(x - 3.2)} ${n1(y - 3.4)} q3.2 -1.6 6.4 0" stroke="#8a7048" stroke-width=".5" fill="none"/><circle cx="${n1(x - 1.8)}" cy="${n1(y - 1.6)}" r=".55" fill="#e8a030"/><circle cx="${n1(x + 1.8)}" cy="${n1(y - 1.6)}" r=".55" fill="#e8a030"/>`
+            + `<path d="M${n1(x - 1.6)} ${n1(y + 4.6)} l.5 -1 l.5 1 M${n1(x + .6)} ${n1(y + 4.6)} l.5 -1 l.5 1" stroke="#e8dcc0" stroke-width=".3" fill="none"/>`
+            + `<ellipse cx="${n1(x)}" cy="${n1(y + 8)}" rx="3.6" ry="3.4" fill="none" stroke="#0e0e10" stroke-width="1.3"/><path d="M${n1(x - 3)} ${n1(y + 7)} a3.6 3.4 0 0 1 2 -2.4" stroke="#6a6a72" stroke-width=".35" fill="none"/>`; }
+        else { for (let i = 0; i < 9; i++) { const u = 0.2 + (i % 3) * 0.3 + (rn(i + k * 4) - 0.5) * 0.1, v = 0.28 + Math.floor(i / 3) * 0.2 + (rn(i * 2 + k) - 0.5) * 0.05, [x, y] = Lp(u, v), r = 2.2 + rn(i + k) * 0.6;
+            paravent += `<path d="M${n1(x - r)} ${n1(y)} a${n1(r)} ${n1(r * 1.05)} 0 1 1 ${n1(r * 2)} 0 q0 ${n1(r * 0.6)} -${n1(r * 0.4)} ${n1(r * 0.9)} h-${n1(r * 1.2)} q-${n1(r * 0.4)} -${n1(r * 0.3)} -${n1(r * 0.4)} -${n1(r * 0.9)} Z" fill="#202024" stroke="#0a0a0c" stroke-width=".25"/>`
+              + `<path d="M${n1(x - r * 0.7)} ${n1(y - r * 0.6)} q${n1(r * 0.6)} -${n1(r * 0.5)} ${n1(r * 1.2)} 0" stroke="#4e4e56" stroke-width=".35" fill="none"/>`
+              + [-1, 1].map((q) => `<ellipse cx="${n1(x + q * r * 0.4)}" cy="${n1(y + r * 0.05)}" rx="${n1(r * 0.42)}" ry="${n1(r * 0.36)}" fill="rgba(255,70,20,.22)"/><ellipse cx="${n1(x + q * r * 0.4)}" cy="${n1(y + r * 0.05)}" rx="${n1(r * 0.24)}" ry="${n1(r * 0.24)}" fill="#0a0606"/><circle cx="${n1(x + q * r * 0.4)}" cy="${n1(y + r * 0.08)}" r="${n1(r * 0.08)}" fill="#c8401c"/>`).join("")
+              + `<path d="M${n1(x - r * 0.4)} ${n1(y + r * 0.75)} v.5 M${n1(x)} ${n1(y + r * 0.75)} v.5 M${n1(x + r * 0.4)} ${n1(y + r * 0.75)} v.5" stroke="#4e4e56" stroke-width=".25"/>`; } }
+        if (k < 2) [0.25, 0.75].forEach((v) => { const [x, y] = Lp(1, v); paravent += `<rect x="${n1(x - 1)}" y="${n1(y - 1.6)}" width="2" height="3.2" fill="#141416"/><circle cx="${n1(x)}" cy="${n1(y)}" r=".45" fill="#5a5a60"/>`; }); }
       // notes du meneur, bourse à dés, dés du meneur
       const notes = plat(-136, 58, 16, 22, 0.15, "#f6f2e4", 0.4) + plat(-133, 80, 16, 22, 0.1, "#f2eedc", 0.4) + `<g transform="translate(0 -.4)">${[0, 1, 2, 3, 4, 5].map((k) => ln([P(-142, 50 + k * 3.2), P(-131, 51 + k * 3.2)], "#4a5a9a", 0.3)).join("")}${[0, 1, 2, 3].map((k) => ln([P(-139, 74 + k * 3.4), P(-128, 75 + k * 3.4)], "#4a5a9a", 0.3)).join("")}${rr(-133, 87, 6, 4, 0.1, "none", 'stroke="#4a5a9a" stroke-width=".3"')}</g>`;
       const bourse = (() => { const [x, y] = P(-130, 128); return om(-130, 128, 8) + `<path d="M${n1(x - 7)} ${n1(y - 1)} q-1 -8 5 -10 l-1 -2.4 h6 l-1 2.4 q6 2 5 10 Z" fill="#6a1e28"/><path d="M${n1(x - 2.4)} ${n1(y - 11)} h5.6" stroke="#d8b050" stroke-width=".8"/><path d="M${n1(x + 3)} ${n1(y - 11)} q3 3 4 10" stroke="#d8b050" stroke-width=".45" fill="none"/><path d="M${n1(x - 4)} ${n1(y - 7)} q2 3 1 6" stroke="#8a2e3a" stroke-width=".5" fill="none"/>`; })();
@@ -17850,7 +17940,7 @@ FETES2D["saison:halloween"] = (() => {
       const tasse = (() => { const [x, y] = P(130, 132); return om(130, 132, 6) + `<path d="M${n1(x - 4.4)} ${n1(y - 9)} v8 q4.4 2 8.8 0 v-8 Z" fill="#33527e"/><ellipse cx="${n1(x)}" cy="${n1(y - 9)}" rx="4.4" ry="1.4" fill="#4a6a9a"/><ellipse cx="${n1(x)}" cy="${n1(y - 8.8)}" rx="3.8" ry="1.1" fill="#4a2a14"/><path d="M${n1(x + 4.4)} ${n1(y - 7.4)} q3 .4 2.6 3 q-.4 2 -2.6 1.8" stroke="#33527e" stroke-width="1" fill="none"/>`; })();
       const chips = (() => { const [x, y] = P(128, 16); return om(128, 16, 10) + `<path d="M${n1(x - 10)} ${n1(y - 5)} q10 9 20 0 Z" fill="#e8e0d0"/><ellipse cx="${n1(x)}" cy="${n1(y - 5)}" rx="10" ry="2.6" fill="#d8ccb6"/>` + Array.from({ length: 9 }, (_, k) => `<ellipse cx="${n1(x - 7 + k * 1.8)}" cy="${n1(y - 5.6 - (k % 3) * .7)}" rx="1.6" ry=".8" fill="#ecbe4a" transform="rotate(${k * 23 - 90} ${n1(x - 7 + k * 1.8)} ${n1(y - 5.6 - (k % 3) * .7)})"/>`).join("") + `<ellipse cx="${n1(x + 13)}" cy="${n1(y + 1)}" rx="1.6" ry=".8" fill="#ecbe4a"/>`; })();
       const gomme = cube(26, 103, 5, 1.8, 2.6, "#e8909a", "#f8b0b8") + cube(28, 103, 2, 1.85, 2.65, "#3a62a8", "#5a82c8", false);
-      return g(plat(-4, 63, 110, 70, 0, "#ece6d6", 0.5) + `<g transform="translate(0 -.5)">${carte}${d20}${figs}</g>`
+      return g(plat(-4, 61, 114, 82, 0, "#e4e0d4", 0.5) + `<g transform="translate(0 -.5)">${carte}${chateau}${dragon}${fond}${figs}${devantD}</g>`
         + init + cartes + notes + paravent + feuille(113, 84, 1.5, "#2a3a6a") + `<g transform="translate(0 -.3)">${lot(116, 70, "#e0a020", "#f8e098", 1)}${jetons(108, 100, 3)}</g>`
         + feuille(-46, 121, 0.06, "#2a3a6a") + feuille(0, 122, -0.04, "#2a2a2e") + feuille(46, 121, 0.07, "#6a2a22") + gomme + attente
         + `<g transform="translate(0 -.3)">${lot(-50, 110, "#2a5aa8", "#7aa0e8", 0)}${lot(4, 110, "#c83a32", "#f0908a", 1)}${lot(50, 110, "#2e8a4a", "#8ad0a0", 0)}${jetons(-40, 128, 3)}${jetons(6, 130, 2)}${jetons(52, 129, 3)}</g>`
