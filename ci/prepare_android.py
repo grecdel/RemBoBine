@@ -165,6 +165,18 @@ new = setopt(new, "package/name", '"Rembobine"')
 new = setopt(new, "version/code", str(code))
 new = setopt(new, "version/name", f'"{version}+{bn}"')
 new = setopt(new, "permissions/internet", "true")
+# icône du lanceur (outils/icone/fabriquer.py) : icône classique + icône adaptative d'Android 8+ (R seul dans la zone
+# sûre, sur son fond) + monochrome des icônes à thème d'Android 13+. Sans ces réglages, Godot prenait l'icône complète
+# comme premier plan : le lanceur la rognait et le R paraissait trop grand et décentré. Copiées dans le dossier du modèle
+# Gradle (ignoré par l'import de Godot : rien de plus dans le paquet du jeu) ; Godot les lit telles quelles à l'export.
+ico_dst = build / "rbb_icone"
+ico_dst.mkdir(parents=True, exist_ok=True)
+for nom, cle in (("icone_192.png", "launcher_icons/main_192x192"),
+                 ("premier_plan_432.png", "launcher_icons/adaptive_foreground_432x432"),
+                 ("fond_432.png", "launcher_icons/adaptive_background_432x432"),
+                 ("monochrome_432.png", "launcher_icons/adaptive_monochrome_432x432")):
+    shutil.copy(root / "android" / "icone" / nom, ico_dst / nom)
+    new = setopt(new, cle, f'"res://android/build/rbb_icone/{nom}"')
 s = s.replace(opts, new)
 p.write_text(s)
 print("Projet Android prêt :", f"{version}+{bn}", code, "— mises à jour cherchées dans", depot)
