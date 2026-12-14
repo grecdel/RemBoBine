@@ -23377,11 +23377,15 @@ ${keys}
       // (une mise à jour attend : on garde en bas la place de sa pastille, pour qu'elle ne couvre pas le salon)
       const pill = document.body.classList.contains("majon") ? 76 : 0;
       const W = document.documentElement.clientWidth || innerWidth, H = Math.max(200, innerHeight - sb - pill - (TP_TOP ? 0 : tph));
+      // décision du propriétaire (redite le 14 déc. 2026) : en portrait, le salon occupe le TIERS HAUT de l'écran, comme au début ;
+      // le bouton « agrandir » le met en grand, et le reste (Reprendre, Derniers ajouts…) se fait défiler dessous.
+      // En paysage, il garde sa forme habituelle (toute la largeur).
+      if (H > W) { const h = Math.round(Math.max(200, (innerHeight - sb) / 3)); return { vw: Math.round(Math.min(RW, 720 * W / h)), h }; }
       const vw = Math.round(Math.max(TP_VW_MIN, Math.min(RW, 720 * W / H)));
       return { vw, h: Math.round(Math.min(H, W * 720 / vw)) };
     }
     // cadrage de départ : l'enseigne et la télé (x 1072 à 1408 de la pièce) entières, puis la cheminée si la place le permet
-    window.rbbSalonCamX = (vw) => (vw <= 900 && TP.on && !document.body.classList.contains("salonfs")) ? (vw < 480 ? 1240 - vw / 2 : Math.min(1030, 1540 - vw / 2)) : null;
+    window.rbbSalonCamX = (vw) => (vw > 900 && TP.on && !document.body.classList.contains("salonfs")) ? 1240 - vw / 2 : (vw <= 900 && TP.on && !document.body.classList.contains("salonfs")) ? (vw < 480 ? 1240 - vw / 2 : Math.min(1030, 1540 - vw / 2)) : null;
     window.rbbSalonVW = () => { if (!TP.on || document.body.classList.contains("salonfs")) return 0; const b = tpSalonBox(); document.documentElement.style.setProperty("--tpsh", b.h + "px"); return b.vw; };
     const tpSalonFit = () => { try { if (TP.on && $("sstage") && typeof salonResize === "function") salonResize(); } catch (_) {} };
     try { if (tb && "ResizeObserver" in window) new ResizeObserver(tpSalonFit).observe(tb); } catch (_) {}
