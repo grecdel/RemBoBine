@@ -21895,12 +21895,24 @@ FETES2D["saison:halloween"] = (() => {
       } catch (_) {}
       return false;
     }
+    // téléphone, accueil : l'encart « Ta bibliothèque est vide » se pose au MILIEU de l'espace libre sous le salon,
+    // pas collé au bandeau (demande du propriétaire, 14 déc. 2026)
+    function videCentre() {
+      try { const v = $("rbbVide"), sa = $("salon"); if (!v || !sa || v.previousElementSibling !== sa) return;
+        if (!document.body.classList.contains("tphone") || document.body.classList.contains("salonfs")) { v.style.marginTop = ""; return; }
+        let sb = 0; try { sb = parseFloat(getComputedStyle($("tpSafe")).paddingBottom) || 0; } catch (_) {}
+        const y = (document.scrollingElement || document.documentElement).scrollTop || 0;
+        const libre = innerHeight - sb - (sa.getBoundingClientRect().bottom + y) - v.offsetHeight;
+        v.style.marginTop = Math.max(12, Math.round(libre / 2)) + "px";
+      } catch (_) {}
+    }
+    addEventListener("resize", () => setTimeout(videCentre, 60));
     render = ((f) => function () { const r = f.apply(this, arguments); try {
       const m = $("main"), tab = state.tab; if (!m) return r;
       const old = $("rbbVide"); if (old) old.remove();
       if (!VIDE[tab] || !videOf(tab)) return r;
       const html = videHtml(tab), sa = $("salon");
-      if (tab === "all" && sa && m.contains(sa)) { sa.insertAdjacentHTML("afterend", html); return r; }
+      if (tab === "all" && sa && m.contains(sa)) { sa.insertAdjacentHTML("afterend", html); videCentre(); return r; }
       const em = m.querySelector(":scope > section.empty"); if (em) { em.outerHTML = html; return r; }
       // Photos, Livres, 3D : à la place du petit « Aucun … pour l'instant »
       const note = m.querySelector(".mpage .mnote"); if (note) { note.outerHTML = html; return r; }
