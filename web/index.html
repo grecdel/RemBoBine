@@ -17906,8 +17906,9 @@ FETES2D["saison:halloween"] = (() => {
       const jetons = (X, Z, n) => Array.from({ length: n }, (_, k) => { const [x, y] = P(X + k * 3, Z + (k % 2)); return `<ellipse cx="${n1(x)}" cy="${n1(y - .4)}" rx="1.4" ry=".7" fill="#d82a30"/><ellipse cx="${n1(x - .4)}" cy="${n1(y - .7)}" rx=".5" ry=".25" fill="#ffb0b0"/>`; }).join("");
       // le paravent du meneur, massif, en bois sombre (trois volets, vus côté joueurs) : planches usées, bandes et coins de
       // fer forgé, rivets, charnières ; au centre une tête de dragon sculptée qui tient un anneau de heurtoir ; sur les volets
-      // latéraux des crânes noirs enchevêtrés aux orbites qui rougeoient à peine. Aucun texte.
-      const pv = [P(-143, 46), P(-125, 33), P(-102, 39), P(-82, 28)], HV = 32;
+      // latéraux des crânes noirs enchevêtrés aux orbites qui rougeoient à peine. Aucun texte. Les volets latéraux sont
+      // repliés vers le meneur (bord de la table) : le bombé du paravent est tourné vers les joueurs.
+      const pv = [P(-143, 29), P(-127, 38), P(-101, 38), P(-85, 29)], HV = 32;
       let paravent = poly([pv[0], pv[1], pv[2], pv[3], [pv[3][0] + 7, pv[3][1] + 3], [pv[0][0] + 7, pv[0][1] + 3]], "rgba(0,0,0,.3)");
       for (let k = 0; k < 3; k++) { const a = pv[k], b = pv[k + 1], Lp = (u, v) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - HV * v];
         paravent += poly([a, b, Lp(1, 1), Lp(0, 1)], k === 1 ? "#3e2a1c" : "#36261a", 'stroke="#120c08" stroke-width=".5"');
