@@ -1314,11 +1314,13 @@
     .logo { font-size: 22px; }
     .sbody { padding: 16px; }
     .sbody h3 { font-size: 26px; }
-    .spanel { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-    .snav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 10px; }
-    .snav h2 { display: none; }
-    .snav button { white-space: nowrap; }
-    .scontent { padding: 16px; }
+    /* téléphone : les catégories restent en colonne à gauche (demande du propriétaire, 14 déc. 2026), plus étroite */
+    .spanel { grid-template-columns: 118px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+    .snav { padding: 12px 6px 16px; }
+    .snav h2 { font-size: 17px; margin: 2px 6px 10px; }
+    .snav button { padding: 9px 8px; font-size: 13.5px; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; hyphens: auto; }
+    .snav .ssignal, .snav .squit { margin-top: 14px; padding-top: 10px; }
+    .scontent { padding: 16px 14px; }
     .frow { flex-wrap: wrap; }
     .frow .fc { max-width: 100%; width: 100%; }
     .rrow { grid-template-columns: minmax(0, 1fr) auto; }
@@ -23362,9 +23364,9 @@ ${keys}
     // 480 unités de large : l'enseigne « REMBOBINE » et la télé restent entières (le salon est alors moins haut, ≈ 620 px sur 915,
     // et le contenu commence juste dessous). Décision du propriétaire : une bande 2D en haut, pas un écran rempli.
     if (!$("tpSafe")) { const d = document.createElement("div"); d.id = "tpSafe"; document.body.appendChild(d); }
-    // (décision du propriétaire : le salon reprend toute la hauteur de l'écran ; 340 unités de large au moins, juste de quoi
-    // garder l'enseigne « REMBOBINE » entière, cadrée au départ)
-    const TP_VW_MIN = 340, TP_TOP = true;   // le salon démarre tout en haut, sous l'en-tête transparent
+    // (décision du propriétaire, redite le 14 déc. 2026 : PAS un salon qui remplit l'écran ; 480 unités de large au moins,
+    // l'enseigne « REMBOBINE » et la télé entières, ≈ 620 px de haut sur un écran de 915)
+    const TP_VW_MIN = 480, TP_TOP = true;   // le salon démarre tout en haut, sous l'en-tête transparent
     // le fond de l'en-tête apparaît progressivement quand on fait défiler (le contenu passe dessous)
     const tpBg = () => { if (!TP.on) return; const y = (document.scrollingElement || document.documentElement).scrollTop || scrollY || 0, h = tb ? tb.offsetHeight : 70;
       document.documentElement.style.setProperty("--tpbg", Math.max(0, Math.min(1, (y - 10) / (h * 1.5))).toFixed(2)); };
