@@ -19937,7 +19937,15 @@ FETES2D["saison:halloween"] = (() => {
     // la page s'est-elle fermée proprement la fois d'avant ? (sinon, avec des erreurs : on proposera le rapport)
     SG.avant = sgLs.get(SG_SESS, null); SG.journalAvant = sgLs.get(SG_JP, []);
     sgLs.set(SG_SESS, { t: Date.now(), propre: false, erreurs: 0 });
-    window.addEventListener("pagehide", () => { const s = sgLs.get(SG_SESS, {}); s.propre = true; sgLs.set(SG_SESS, s); });
+    // Fin propre : la page fermée (pagehide), mais aussi l'appli passée en arrière-plan. Sur un téléphone, on ne
+    // « ferme » presque jamais l'appli : on la balaie ou Android la coupe en arrière-plan, sans pagehide. Ce n'est pas
+    // un plantage (sinon « Rembobine s'est fermé de façon inattendue » revenait à chaque démarrage). De retour au
+    // premier plan, la session redevient « en cours », avec un compteur d'erreurs remis à zéro.
+    const marque = (propre) => { const s = sgLs.get(SG_SESS, {}); s.propre = propre; if (!propre) { s.erreurs = 0; s.t = Date.now(); } sgLs.set(SG_SESS, s); };
+    window.rbbFinPropre = (propre) => marque(propre !== false);
+    window.addEventListener("pagehide", () => marque(true));
+    window.addEventListener("beforeunload", () => marque(true));
+    document.addEventListener("visibilitychange", () => marque(document.hidden));
   })();
 
   const sgAppli = () => window.gamebox && window.gamebox.android ? "appli Android" : window.gamebox && window.gamebox.app ? "appli de bureau" : "navigateur";

@@ -1260,11 +1260,14 @@ public class RembobineActivity extends Activity {
 		super.onPause();
 		volKeys = false;
 		if (nfc != null) try { nfc.disableReaderMode(this); } catch (Exception ignored) {}
+		// la page note une fin propre : balayée ou coupée en arrière-plan par Android, ce n'est pas un plantage
+		if (web != null) try { web.evaluateJavascript("window.rbbFinPropre && window.rbbFinPropre();", null); } catch (Exception ignored) {}
 	}
 
 	@Override
 	protected void onResume() {
 		super.onResume();
+		if (web != null) try { web.evaluateJavascript("window.rbbFinPropre && window.rbbFinPropre(false);", null); } catch (Exception ignored) {}
 		immersive();
 		nfcApply();
 		if (majEnAttente != null && majAutorisationDemandee) {
