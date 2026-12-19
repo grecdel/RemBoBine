@@ -1,5 +1,10 @@
 (() => {
   // ===== Noël : guirlandes interactives (8 programmes, puce musicale) et Père Noël animé, cliquables =====
+  // Le sapin lui-même n'est PAS cliquable (décision du propriétaire : il recouvrait l'interrupteur du meuble à jeux) ;
+  // on clique sur la guirlande (tracés dorés du sapin) et sur son boîtier posé au sol.
+  // Boîtier : « lumière + musique » → « lumière seule » → « éteint ». Avec la musique, les lumières suivent les notes
+  // de l'air joué (chaque note allume doucement un groupe d'ampoules, fondu court : pas d'effet stroboscope) ; en
+  // lumière seule, le programme choisi sert de rythme (doux). « Réduire les animations » : lumières fixes.
   // Les mélodies sont des airs de Noël du DOMAINE PUBLIC, écrits note à note (« nom+octave:durée », R = silence) et
   // joués par une petite puce synthétisée (son de guirlande musicale). Volume modéré, tout se tait pendant un film,
   // un disque ou une fenêtre ouverte. Le programme choisi est gardé pour la journée (stockage local).
@@ -16,24 +21,44 @@
   const CLE = "rembobine.noelGuirlande";
   const jour = () => new Date().toDateString();
   // air : 0..4 = cet air-là en boucle, 5 = tous les airs à la suite en boucle (k = celui qui joue) ; gardé pour la journée
-  const lire = () => { try { const v = JSON.parse(localStorage.getItem(CLE) || "{}"); if (v.j === jour()) { if (v.v !== 2) { v.v = 2; v.air = 5; v.k = 0; } return v; } } catch (_) {} return { j: jour(), v: 2, p: 2, on: true, mus: false, air: 0, k: 0 }; };
-  const ecrire = (v) => { try { localStorage.setItem(CLE, JSON.stringify(v)); } catch (_) {} };
+  // mode : "mus" (lumière + musique), "lum" (lumière seule), "off" (éteint) ; st.on / st.mus en découlent
+  const MODES = ["mus", "lum", "off"];
+  const regle = (v) => { v.on = v.mode !== "off"; v.mus = v.mode === "mus"; return v; };
+  const lire = () => { try { const v = JSON.parse(localStorage.getItem(CLE) || "{}"); if (v.j === jour()) { if (!(v.v >= 2)) { v.air = 5; v.k = 0; } if (!(v.v >= 3)) v.mode = v.on === false ? "off" : v.mus ? "mus" : "lum"; v.v = 3; if (!MODES.includes(v.mode)) v.mode = "lum"; return regle(v); } } catch (_) {} return regle({ j: jour(), v: 3, p: 2, mode: "lum", air: 0, k: 0 }); };
+  const ecrire = (v) => { try { localStorage.setItem(CLE, JSON.stringify(regle(v))); } catch (_) {} };
   let st = lire();
+  const calme = () => document.body.classList.contains("reduce-motion") || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
   const appliquer = () => { const s = document.getElementById("salon"); if (!s) return;
     for (let k = 0; k < PROGS.length; k++) s.classList.toggle("nj-p" + k, st.on && st.p === k);
-    s.classList.toggle("nj-off", !st.on); };
+    s.classList.toggle("nj-off", !st.on); if (!st.on) rythme(null); };
+  // les lumières en rythme : une note = un groupe d'ampoules (selon sa hauteur) qui s'allume en fondu, les autres
+  // restent à mi-lueur ; un silence = tout à mi-lueur ; null = fin du rythme (le programme reprend)
+  let groupe = 0;
+  function rythme(m, d) { const s = document.getElementById("salon"); if (!s) return;
+    if (m === null || !st.on || calme()) { s.classList.remove("nj-beat"); return; }
+    s.classList.add("nj-beat");
+    const fondu = Math.max(0.08, Math.min(0.3, (d || 0.3) * 0.45)).toFixed(2) + "s";
+    s.style.setProperty("--njF", fondu);
+    if (m < 0) { ["--njA", "--njB", "--njC"].forEach(k => s.style.setProperty(k, ".5")); return; }
+    groupe = (groupe + 1 + (m % 2)) % 3;
+    ["--njA", "--njB", "--njC"].forEach((k, i) => s.style.setProperty(k, i === groupe ? "1" : ".38"));
+    s.style.setProperty("--njS", (0.55 + Math.min(1, d / 1.2) * 0.45).toFixed(2)); }
 
   // --- la puce musicale : une note carrée à la fois (comme une vraie guirlande musicale) ---
   const puce = { tm: 0, i: 0, seq: null, voix: "puce", fin: null };
-  const silence = () => (typeof overlayOpen === "function" && overlayOpen()) || (typeof music !== "undefined" && music.on) || document.hidden || !document.getElementById("salon");
+  // muet aussi pour un invité et en télécommande (comme les autres sons fabriqués par la page)
+  const muet = () => { try { return jingleGuest() || jingleRemote(); } catch (_) { return false; } };
+  const silence = () => (typeof overlayOpen === "function" && overlayOpen()) || (typeof music !== "undefined" && music.on) || document.hidden || !document.getElementById("salon") || muet();
   function jouer(air, voix, fin) {
     arreter(); const ctx = roomCtx(); if (!ctx) return;
     puce.seq = notes(air); puce.i = 0; puce.voix = voix; puce.fin = fin || null;
     const pas = () => {
       if (!puce.seq) return;
-      if (silence()) { puce.tm = setTimeout(pas, 600); return; }
-      if (puce.i >= puce.seq.length) { const f = puce.fin; puce.seq = null; if (f) f(); return; }
-      const [m, d] = puce.seq[puce.i++]; const v = C("soundVol", 50) / 100;
+      if (silence()) { rythme(null); puce.tm = setTimeout(pas, 600); return; }
+      if (puce.i >= puce.seq.length) { const f = puce.fin; puce.seq = null; rythme(null); if (f) f(); return; }
+      // volume : « Volume des sons » × « Volume général »
+      const [m, d] = puce.seq[puce.i++]; const v = C("soundVol", 50) / 100 * Math.max(0, Math.min(100, +C("vol", 80) || 0)) / 100;
+      rythme(m, d);
       if (m >= 0) { const t = ctx.currentTime + 0.01, f = 440 * Math.pow(2, (m - 69) / 12);
         if (puce.voix === "puce") tone(ctx, t, f, d * 0.85, "square", v * 0.022);
         else { tone(ctx, t, f, d * 0.9, "triangle", v * 0.05); tone(ctx, t, f * 2, d * 0.5, "square", v * 0.008); } }
@@ -41,32 +66,33 @@
     };
     pas();
   }
-  function arreter() { clearTimeout(puce.tm); puce.seq = null; }
+  function arreter() { clearTimeout(puce.tm); puce.seq = null; rythme(null); }
   const TOUS = MEL.length;
   const nomAir = (a) => a >= TOUS ? "tous à la suite" : `« ${MEL[a][0]} »`;
   const boucle = () => { if (!(st.mus && st.on)) return;
     const a = st.air >= TOUS ? (st.k || 0) % TOUS : st.air;
     jouer(a, "puce", () => { if (st.air >= TOUS) { st.k = (a + 1) % TOUS; ecrire(st); } puce.tm = setTimeout(boucle, 1600); }); };
 
-  // --- les gestes (cliquer sur le sapin, sur le boîtier, sur le Père Noël) ---
-  FETES2D_ACT["sapin"] = () => {
-    if (!st.on) { st.on = true; st.p = 0; } else if (st.p < PROGS.length - 1) st.p++; else st.on = false;
-    ecrire(st); appliquer(); playRoom("switch");
-    toast(st.on ? `Guirlandes : programme ${st.p + 1} sur 8, « ${PROGS[st.p]} ». Clique encore pour le suivant.` : "Guirlandes éteintes. Clique sur le sapin pour les rallumer.");
-    if (!st.on) arreter(); else if (st.mus && !puce.seq) boucle();
-  };
-  // la puce : choisir l'air (5 airs puis « tous à la suite », en boucle) ; elle se met à jouer si elle était coupée
-  FETES2D_ACT["puce"] = () => {
-    if (!st.on) { toast("Les guirlandes sont éteintes : allume-les d'abord (clic sur le sapin)."); return; }
-    if (st.mus) { st.air = (st.air + 1) % (TOUS + 1); st.k = 0; }
-    st.mus = true; ecrire(st); playRoom("switch"); boucle();
-    toast(`Air : ${nomAir(st.air)}, en boucle`);   // (court : sur téléphone, un message plus long couvrait la puce)
-  };
-  // le petit interrupteur : couper / remettre la musique (l'air choisi est gardé)
+  // --- les gestes (la guirlande, le boîtier au sol et sa puce, le Père Noël) ---
+  const mode = (m) => { st.mode = m; ecrire(st); appliquer(); if (st.mus) { if (!puce.seq) boucle(); } else arreter(); };
+  // le boîtier : lumière + musique → lumière seule → éteint
   FETES2D_ACT["pucestop"] = () => {
-    if (!st.on) { toast("Les guirlandes sont éteintes : allume-les d'abord (clic sur le sapin)."); return; }
-    st.mus = !st.mus; ecrire(st); playRoom("switch");
-    if (st.mus) { boucle(); toast(`Musique : ${nomAir(st.air)}`); } else { arreter(); toast("Musique coupée"); }
+    mode(MODES[(MODES.indexOf(st.mode) + 1) % MODES.length]); playRoom("switch");
+    toast(st.mus ? `Guirlande : lumière + musique, ${nomAir(st.air)}` : st.on ? "Guirlande : lumière seule, sans son" : "Guirlande éteinte");
+  };
+  // la guirlande : allumée en musique = air suivant ; en lumière seule = programme suivant ; éteinte = on l'allume (sans son)
+  FETES2D_ACT["guirlande"] = () => {
+    playRoom("switch");
+    if (!st.on) { mode("lum"); toast(`Guirlande allumée, sans son : « ${PROGS[st.p]} »`); return; }
+    if (st.mus) { st.air = (st.air + 1) % (TOUS + 1); st.k = 0; ecrire(st); arreter(); boucle(); toast(`Air : ${nomAir(st.air)}`); return; }
+    st.p = (st.p + 1) % PROGS.length; ecrire(st); appliquer(); toast(`Lumières : « ${PROGS[st.p]} » (${st.p + 1} sur 8)`);
+  };
+  FETES2D_ACT["sapin"] = FETES2D_ACT["guirlande"];   // (ancien nom du geste)
+  // la puce : choisir l'air (5 airs puis « tous à la suite », en boucle) ; elle passe en « lumière + musique »
+  FETES2D_ACT["puce"] = () => {
+    if (st.mus) { st.air = (st.air + 1) % (TOUS + 1); st.k = 0; arreter(); }
+    mode("mus"); playRoom("switch");
+    toast(`Air : ${nomAir(st.air)}, en boucle`);   // (court : sur téléphone, un message plus long couvrait la puce)
   };
   let pn = 0;
   FETES2D_ACT["perenoel"] = (el) => {
@@ -79,7 +105,7 @@
   setTimeout(() => { appliquer(); if (st.mus && st.on) boucle(); }, 800);
 
   // --- dessins ---
-  const boitier = () => `<g ${hsAttrs("fx:pucestop", 1630, 598, 574, "Couper ou remettre la musique des guirlandes")}><g transform="translate(1630 604)"><rect x="-14" y="-24" width="28" height="30" fill="transparent"/>
+  const boitier = () => `<g ${hsAttrs("fx:pucestop", 1630, 598, 574, "Le boîtier de la guirlande : lumière et musique, lumière seule, éteint")}><g transform="translate(1630 604)"><rect x="-14" y="-24" width="28" height="30" fill="transparent"/>
       <path d="M10 -4 Q24 -6 33 -8" stroke="#1e3a22" stroke-width="1.6" fill="none"/>
       <rect x="-10" y="-11" width="20" height="11" rx="2" fill="#e9e6df" stroke="#9a968e"/><rect x="-3" y="-15" width="6" height="6" rx="1" fill="#2a2d33"/></g></g>
     <g ${hsAttrs("fx:puce", 1676, 596, 570, "La puce musicale des guirlandes : choisir l'air")}><g transform="translate(1676 604)"><rect x="-22" y="-30" width="44" height="36" fill="transparent"/>
@@ -133,7 +159,11 @@
 
   FETES2D["saison:noel"] = {
     replaces: false,
-    css: `#salon.nj-off .bulb,#salon.nj-off .twk,#salon.nj-off .wave{animation:none!important;opacity:.12}
+    css: `#salon.nj-beat.nj-beat .bulb,#salon.nj-beat.nj-beat .twk,#salon.nj-beat.nj-beat .wave{animation:none!important;transition:opacity var(--njF,.2s) ease-out}
+      #salon.nj-beat.nj-beat .bulb{opacity:var(--njA,.5)}#salon.nj-beat.nj-beat .twk{opacity:var(--njB,.5)}#salon.nj-beat.nj-beat .wave{opacity:var(--njC,.5)}
+      #salon.nj-beat.nj-beat .starglow{animation:none!important;opacity:var(--njS,.8);transition:opacity .3s ease-out}
+      .salon .hs .gl-hl{opacity:0;transition:opacity .2s}.salon .hs.on .gl-hl{opacity:.85}
+      #salon.nj-off .bulb,#salon.nj-off .twk,#salon.nj-off .wave{animation:none!important;opacity:.12}
       #salon.nj-p0 .bulb,#salon.nj-p0 .twk,#salon.nj-p0 .wave{animation:none!important;opacity:1}
       #salon.nj-p1 .bulb,#salon.nj-p1 .twk,#salon.nj-p1 .wave{animation:bulb 1.1s steps(1) infinite!important}
       #salon.nj-p2 .bulb,#salon.nj-p2 .wave{animation:twk 2.4s ease-in-out infinite!important}
@@ -149,8 +179,11 @@
       .nj-bulle{transition:opacity .4s}
       @keyframes njRock{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}@keyframes njTete{from{transform:rotate(-12deg)}to{transform:rotate(12deg)}}
       @keyframes njSalut{from{transform:rotate(100deg)}to{transform:rotate(150deg)}}
-      @media (prefers-reduced-motion: reduce){.nj-go .nj-rock,.nj-go .nj-tete,.nj-go .nj-bras,.nj-led{animation:none!important}}`,
-    wall: (c) => (setTimeout(appliquer, 0), xmasTreeHere()) ? `<g ${hsAttrs("fx:sapin", 1790, 380, 130, "Le sapin : changer l'éclairage des guirlandes")}><rect x="1700" y="140" width="178" height="450" fill="transparent"/></g>` : "",
+      @media (prefers-reduced-motion: reduce){.nj-go .nj-rock,.nj-go .nj-tete,.nj-go .nj-bras,.nj-led{animation:none!important}
+        #salon.salon[class*="nj-p"] .bulb,#salon.salon[class*="nj-p"] .twk,#salon.salon[class*="nj-p"] .wave{animation:none!important;opacity:1}}
+      body.reduce-motion #salon.salon[class*="nj-p"] .bulb,body.reduce-motion #salon.salon[class*="nj-p"] .twk,body.reduce-motion #salon.salon[class*="nj-p"] .wave{animation:none!important;opacity:1}`,
+    // (le sapin n'a plus de zone cliquable : la guirlande cliquable est posée par le dessin du sapin, xmasSvg)
+    wall: (c) => (setTimeout(appliquer, 0), ""),
     front: (c) => xmasTreeHere() ? boitier() + pereNoel() : ""
   };
 })();
