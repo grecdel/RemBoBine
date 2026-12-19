@@ -182,6 +182,7 @@ module.exports = function moduleNatif(o) {
     if (g.sock) { try { g.sock.destroy(); } catch (_) {} g.sock = null; }
     unpin();
   }
+  function etat(t) { try { const w = o.win(); if (w && !w.isDestroyed()) w.webContents.send("gbx:module-etat", t); } catch (_) {} }
   function unpin() { const w = o.win(); if (w) { try { w.setAlwaysOnTop(false); } catch (_) {} } }
   function send(g, cmd) { if (g && g.sock) { try { g.sock.write(JSON.stringify({ k: g.token, ...cmd }) + "\n"); return true; } catch (_) {} } return false; }
   function event(g, j) {
@@ -190,6 +191,11 @@ module.exports = function moduleNatif(o) {
       if (g.compat && compatNotice) { try { fs.writeFileSync(COMPAT_FILE(), "OpenGL\n"); } catch (_) {} }
     }
     else if (j.ev === "quitter") { quitting = true; if (o.quit) o.quit(); return; }
+    // avancement de la préparation : la fine barre sous la petite cassette de la page (si on a cliqué avant la fin)
+    else if (j.ev === "etape") {
+      const p = Number(j.p); if (p > 0 && p <= 1 && p > (g.avance || 0)) { g.avance = p; if (g.inUse && g.state !== "montre") etat("progres:" + p.toFixed(3)); }
+      return;
+    }
     // Vulkan calculé par le processeur (aucune carte graphique pour Vulkan) : le module se ferme tout de suite et on le
     // relance en mode compatible (OpenGL), retenu pour la suite. Mesuré sans carte graphique : 0,8 Go de mémoire en
     // moins une fois prêt, préparation deux fois plus courte ; et une vieille carte sans Vulkan mais avec OpenGL est
@@ -257,8 +263,9 @@ module.exports = function moduleNatif(o) {
     if (!g) { G = g = await start(args, forceCompat, false); }
     g.inUse = true;
     try { if (g.p && g.p.pid) os.setPriority(g.p.pid, 0); } catch (_) {}   // (sous Linux, la priorité ne remonte pas sans droits : sans gravité)
-    // pas encore prêt : la page reste noire avec sa petite cassette
+    // pas encore prêt : la page reste noire avec sa petite cassette (et la fine barre de l'avancement)
     if (g.state !== "pret") {
+      etat("progres:" + (g.avance || 0.02).toFixed(3));
       const j = await waitFor(g, ["pret"], 0);
       if (j.ev === "fin") {
         // Vulkan refusé au démarrage : on réessaie aussitôt en mode compatible, et on s'en souvient
