@@ -15914,19 +15914,21 @@ FETES2D["saison:halloween"] = (() => {
   // basculer en arrière l'éloigne (plus haut, un peu plus étroit). Les patins restent au sol (pivot : le sol, y = 0).
   const DUREE = 8200, VUE = 0.45;
   function bercer(el) {
-    const rock = el.querySelector(".nj-rock"), tete = el.querySelector(".nj-tete"), bras = el.querySelector(".nj-bras");
+    const rock = el.querySelector(".nj-rock"), tete = el.querySelector(".nj-tete"), bras = el.querySelector(".nj-bras"), avbras = el.querySelector(".nj-avbras");
     if (!rock || calme()) return;
     const t0 = performance.now();
     const pas = (now) => {
       const t = (now - t0) / 1000;
-      if (!el.isConnected || t * 1000 >= DUREE) { rock.removeAttribute("transform"); if (tete) tete.removeAttribute("transform"); if (bras) bras.removeAttribute("transform"); return; }
+      if (!el.isConnected || t * 1000 >= DUREE) { rock.removeAttribute("transform"); if (tete) tete.removeAttribute("transform"); if (bras) bras.removeAttribute("transform"); if (avbras) avbras.removeAttribute("transform"); return; }
       const env = Math.max(0, Math.min(1, t / 0.9, (DUREE / 1000 - t) / 1.4));
       const a = 9 * env * Math.sin(2 * Math.PI * t / 2.4) * Math.PI / 180;      // + = vers nous
       const sy = Math.cos(a) - VUE * Math.sin(a), sx = 1 + 0.16 * Math.sin(a);
       rock.setAttribute("transform", `matrix(${sx.toFixed(4)} 0 0 ${sy.toFixed(4)} 0 0)`);
       if (tete) tete.setAttribute("transform", `rotate(${(3 * env * Math.sin(2 * Math.PI * t / 1.2)).toFixed(2)})`);
-      if (bras) { const lev = Math.max(0, Math.min(1, (t - 0.3) / 0.6, (DUREE / 1000 - 0.6 - t) / 0.7));
-        bras.setAttribute("transform", `rotate(${(lev * (142 + 12 * Math.sin(2 * Math.PI * t / 0.9))).toFixed(2)})`); }
+      // le salut : le bras se lève sur le côté (épaule), l'avant-bras se dresse et la main fait « coucou » (coude)
+      if (bras && avbras) { const k = Math.max(0, Math.min(1, (t - 0.3) / 0.7, (DUREE / 1000 - 0.6 - t) / 0.8)), lev = k * k * (3 - 2 * k);
+        bras.setAttribute("transform", `rotate(${(lev * 62).toFixed(2)})`);
+        avbras.setAttribute("transform", `rotate(${(lev * (134 + 16 * Math.sin(2 * Math.PI * Math.max(0, t - 0.9) / 0.8))).toFixed(2)})`); }
       requestAnimationFrame(pas);
     };
     requestAnimationFrame(pas);
@@ -15979,8 +15981,12 @@ FETES2D["saison:halloween"] = (() => {
       <path d="M-27 -2 h18 M27 -2 h-18" stroke="#3a3030" stroke-width="1.4"/><path d="M-20 -12 q2 -2 5 -1 M20 -12 q-2 -2 -5 -1" stroke="#5a5050" stroke-width="1" fill="none"/>
       <path d="M17 -88 Q30 -80 30 -64 Q30 -54 22 -50" stroke="${r}" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M28 -60 l-8 5" stroke="${b}" stroke-width="5" stroke-linecap="round"/>
       <path d="M17 -48 q6 -5 11 0 q2 5 -3 7 q-6 2 -8 -2 Z" fill="${b}" stroke="${bo}" stroke-width=".6"/>
-      <g transform="translate(-18 -88)"><g class="nj-bras"><g transform="translate(18 88)"><path d="M-17 -88 Q-30 -80 -30 -64 Q-30 -54 -22 -50" stroke="${r}" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M-28 -60 l8 5" stroke="${b}" stroke-width="5" stroke-linecap="round"/>
-        <path d="M-17 -48 q-6 -5 -11 0 q-2 5 3 7 q6 2 8 -2 Z" fill="${b}" stroke="${bo}" stroke-width=".6"/><path d="M-27 -48 q-3 -4 0 -6" stroke="${b}" stroke-width="2.4" stroke-linecap="round" fill="none"/></g></g></g>
+      <g transform="translate(-18 -87)"><g class="nj-bras"><g transform="translate(18 87)">
+        <path d="M-18 -87 Q-27 -80 -29 -66" stroke="${r}" stroke-width="9.5" fill="none" stroke-linecap="round"/>
+        <g transform="translate(-29 -66)"><g class="nj-avbras"><g transform="translate(29 66)">
+          <path d="M-29 -66 Q-28.5 -58.5 -23.5 -54.5" stroke="${r}" stroke-width="9" fill="none" stroke-linecap="round"/>
+          <path d="M-28.4 -54.8 L-21.4 -58" stroke="${b}" stroke-width="5" stroke-linecap="round"/>
+          <ellipse cx="-21.5" cy="-49.8" rx="5.6" ry="5.2" fill="${b}" stroke="${bo}" stroke-width=".6"/><path d="M-26.4 -51.5 q-3 -3 -.6 -5.6" stroke="${b}" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="M-23.5 -46 q2 1.2 4 0" stroke="${bo}" stroke-width=".7" fill="none"/></g></g></g></g></g></g>
       <g transform="translate(0 -93)"><g class="nj-tete"><g transform="translate(0 93)">
         <path d="M-14 -112 Q-20 -98 -19 -84 Q-16 -80 -12 -86 Z M14 -112 Q20 -98 19 -84 Q16 -80 12 -86 Z" fill="${b}" stroke="${bo}" stroke-width=".6"/>
         <ellipse cx="0" cy="-106" rx="12" ry="13" fill="${p}"/><circle cx="-7" cy="-102" r="3.2" fill="#eda9a0" opacity=".7"/><circle cx="7" cy="-102" r="3.2" fill="#eda9a0" opacity=".7"/>
