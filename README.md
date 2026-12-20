@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/accueil.jpg" width="900" alt="L'accueil de Rembobine : le salon">
+  <img src="docs/images/accroche.jpg" width="900" alt="L'accueil de Rembobine : le salon décoré pour Noël">
 </p>
 
 ---
@@ -29,16 +29,16 @@ On promène le curseur — ou le doigt, ou la manette — et on touche un objet 
 
 <table>
 <tr>
-<td width="50%"><img src="docs/videos.jpg" alt="Vidéos"></td>
-<td width="50%"><img src="docs/jeux.jpg" alt="Jeux"></td>
+<td width="50%"><img src="docs/images/videos.jpg" alt="Vidéos"></td>
+<td width="50%"><img src="docs/images/jeux.jpg" alt="Jeux"></td>
 </tr>
 <tr>
 <td><b>Vidéos</b> — films et séries alignés sur l'étagère, ta file de la soirée, et « Reprendre » pour retrouver ce que tu avais commencé, au bon endroit, sur n'importe quel appareil.</td>
 <td><b>Jeux</b> — tes jeux rétro rangés par console, avec leurs sauvegardes, leurs codes et la liste des derniers lancés.</td>
 </tr>
 <tr>
-<td><img src="docs/musique.jpg" alt="Musique"></td>
-<td><img src="docs/fiche.jpg" alt="Fiche d'un film"></td>
+<td><img src="docs/images/musique.jpg" alt="Musique"></td>
+<td><img src="docs/images/fiche.jpg" alt="Fiche d'un film"></td>
 </tr>
 <tr>
 <td><b>Musique</b> — tes albums en pochettes, « Ajoutés récemment » et toute ta discothèque. Le tourne-disque du salon les joue pendant que tu navigues.</td>
@@ -69,12 +69,124 @@ Les petits détails comptent : à Noël, un grand sapin couvert de boules et de 
 ## Réglé comme tu veux
 
 <p align="center">
-  <img src="docs/reglages.jpg" width="700" alt="Les réglages des décorations">
+  <img src="docs/images/reglages-fetes.jpg" width="700" alt="Les réglages des décorations">
 </p>
 
 Dans **Paramètres › Interface** : toutes les décorations, **seulement les fêtes nationales** (avec le pays de ton choix), ou **aucune**. Et chaque fête se coche ou se décoche une par une.
 
 Et si tu regardes bien autour de toi… le salon cache peut-être d'autres surprises.
+
+## Les fonctions en images
+
+Toutes ces images sont de vraies captures du logiciel, prises en mode démonstration (titres et noms inventés).
+
+### Un salon pour chaque époque
+
+<p align="center">
+  <img src="docs/images/epoques.jpg" width="900" alt="Le salon dans douze époques : des années 1930 au cyberpunk, en passant par la chaumière magique et le gothique">
+</p>
+
+Dans **Paramètres › Interface › Époque du salon**, le salon change d'époque : papier peint, sol, meubles, téléviseur, paysage de la fenêtre et enseigne. Tout est dessiné, sans aucune marque.
+
+<p align="center">
+  <img src="docs/images/reglages-epoque.jpg" width="700" alt="Le choix de l'époque du salon dans les paramètres, avec un aperçu de chaque époque">
+</p>
+
+On voit un aperçu de chaque époque avant de la choisir. Le salon peut aussi prendre tout seul l'ambiance du film qu'on regarde.
+
+### L'enseigne qui s'allume au démarrage
+
+<p align="center">
+  <img src="docs/images/demarrage.jpg" width="900" alt="L'écran de démarrage selon l'époque : néon rouge, néon des années 50, hologramme cyberpunk, enseigne en fer forgé, plaque gothique, panneaux rouillés">
+</p>
+
+À chaque lancement, l'enseigne « REMBOBINE » s'allume avec un petit air de musique. Elle change avec l'époque du salon : néon, hologramme, enseigne de taverne, plaque sculptée ou vieux panneaux de route.
+
+### Qui est là ?
+
+<p align="center">
+  <img src="docs/images/profils.jpg" width="500" alt="Le choix du profil : Toi, Enfants, Invité, Ajouter">
+</p>
+
+Chaque personne de la maison a son profil, avec ses favoris, son historique et sa place dans « Reprendre ». Un profil Enfants et un accès Invité existent aussi.
+
+### Les fêtes du monde entier
+
+<p align="center">
+  <img src="docs/images/fetes-du-monde.jpg" width="900" alt="Le salon pour Holi, Tanabata, l'Oktoberfest, Diwali, le Día de Muertos, Thanksgiving, la fête de la musique et le 14 juillet">
+</p>
+
+En plus des grandes fêtes de l'année, le salon se décore pour les fêtes d'autres pays : il suffit de les cocher dans les paramètres.
+
+### Photos et livres
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/photos.jpg" alt="Photos"></td>
+<td width="50%"><img src="docs/images/livres.jpg" alt="Livres"></td>
+</tr>
+<tr>
+<td><b>Photos</b> — tes albums, à regarder un par un ou en diaporama.</td>
+<td><b>Livres</b> — tes livres, PDF et bandes dessinées, rangés sur leur étagère.</td>
+</tr>
+</table>
+
+### Le mode Soirée
+
+<p align="center">
+  <img src="docs/images/soiree.jpg" width="700" alt="Le mode soirée : combien de temps, envie de quoi, avec qui, et des idées pour ce soir">
+</p>
+
+Tu dis combien de temps tu as, ce dont tu as envie et avec qui tu regardes : Rembobine te propose des idées pour ce soir, prises dans ta médiathèque.
+
+### Ton année en rétrospective
+
+<p align="center">
+  <img src="docs/images/retrospective.jpg" width="700" alt="Ton année 2026 : temps devant l'écran, temps de jeu, jeu le plus joué, genre préféré">
+</p>
+
+En fin d'année, un petit bilan : le temps passé devant l'écran, le jeu le plus joué, la série du moment, ton genre préféré. Il est calculé sur l'appareil : rien n'est envoyé.
+
+### La télécommande sur ton téléphone
+
+<p align="center">
+  <img src="docs/images/telecommande.jpg" width="800" alt="La télécommande sur téléphone : pile de jaquettes, boutons de télécommande, film en cours">
+</p>
+
+Ton téléphone devient la télécommande de la télé : fais défiler la pile de jaquettes et lance un film d'un geste, utilise les boutons classiques, ou règle le film en cours (sous-titres, langue, vitesse, arrêt programmé). Il peut aussi servir de manette de jeu. Tout passe par le Wi-Fi de la maison, rien par internet.
+
+### Rembobine sur le téléphone
+
+<p align="center">
+  <img src="docs/images/telephone.jpg" width="500" alt="Rembobine sur un téléphone : le salon en haut, les rangées de titres en dessous">
+</p>
+
+Sur un téléphone, le salon tient en haut de l'écran et les rangées de titres défilent en dessous.
+
+### Le lecteur de films
+
+<p align="center">
+  <img src="docs/images/lecteur.jpg" width="900" alt="Le lecteur de films de Rembobine : titre, heure de fin, grande barre avec chapitres, gros boutons, écran de pause">
+</p>
+
+Pendant un film, la barre est simple et lisible : le vrai titre, l'heure de fin, les chapitres, de gros boutons, « Langue » et « Sous-titres » en clair. En pause, un grand écran propose de reprendre, de revoir depuis le début ou de quitter. Tout se pilote au clavier ou à la télécommande.
+
+### Les cartouches NFC
+
+<p align="center">
+  <img src="docs/images/cartouches.jpg" width="420" alt="Créer une cartouche : choisir le support (disquette, cassette, VHS, CD…) et le profil">
+</p>
+
+Enregistre un film, une série, un album ou un jeu sur une petite puce NFC, avec le dessin du support de ton choix (disquette, cassette, VHS, MiniDisc, CD…). Pose la cartouche sur le lecteur : le titre se lance, là où tu t'étais arrêté.
+
+### L'émulateur intégré
+
+<p align="center">
+  <img src="docs/images/emulateur.jpg" width="700" alt="L'émulateur intégré : un Commodore 64 et un Amstrad CPC qui démarrent">
+</p>
+
+Les jeux rétro se lancent directement dans Rembobine, sans internet : une vingtaine de consoles et d'ordinateurs (ici un Commodore 64 et un Amstrad CPC qui démarrent). Les jeux et les BIOS restent les tiens.
+
 
 ## Installer
 
@@ -105,7 +217,7 @@ Rembobine ne fournit **aucun film, aucune série, aucun jeu, aucun BIOS**. Il li
 | `app/` | l'application de bureau (Linux, Raspberry Pi, Windows) |
 | `android/` | l'écran de démarrage Android |
 | `ci/` | les scripts de fabrication |
-| `docs/` | les images de cette page |
+| `docs/` | les images de cette page (`docs/images/`) |
 | `.github/workflows/build.yml` | fabrique les quatre versions à chaque envoi |
 
 Publier une version : chaque envoi sur `main` publie la version écrite dans le fichier `VERSION` (dans Releases). Nouvelle version = changer `VERSION`.
