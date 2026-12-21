@@ -1495,6 +1495,7 @@
     </button>
     <button class="btn pchip" id="profileBtn" type="button" aria-label="Changer de profil"><span class="pav" id="pav">T</span><span class="lbl" id="pname">Toi</span></button>
     <button class="btn" id="pick" type="button">Scanner un dossier</button>
+    <button class="btn" id="choisirFichiers" type="button">Choisir des fichiers</button>
     <button class="btn" id="reset" type="button" hidden>Revenir à la démo</button>
     <button class="btn iconbtn rcbtn" id="rcBtn" type="button" aria-label="Télécommande" hidden>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="9" r="2.2"/><path d="M10 15h.01M14 15h.01M10 18h.01M14 18h.01"/></svg>
@@ -1507,6 +1508,7 @@
   </div>
 </header>
 <input type="file" id="files" webkitdirectory multiple hidden>
+<input type="file" id="selectionLocale" multiple hidden>
 
 <main id="main"></main>
 
@@ -23356,8 +23358,12 @@ ${keys}
   $("vscrim").addEventListener("click", (e) => { if (e.target === $("vscrim")) closeVitrine(); });
   ["dragenter", "dragover"].forEach(ev => $("vpanel").addEventListener(ev, (e) => { e.preventDefault(); $("vpanel").classList.add("drop"); }));
   ["dragleave", "drop"].forEach(ev => $("vpanel").addEventListener(ev, (e) => { e.preventDefault(); $("vpanel").classList.remove("drop"); if (ev === "drop" && e.dataTransfer?.files?.length) vitAddFiles([...e.dataTransfer.files]); }));
-  $("files").addEventListener("change", (e) => {
-    const found = scanFiles(e.target.files);
+  $("choisirFichiers").addEventListener("click", () => $("selectionLocale").click());
+  for (const input of [$("files"), $("selectionLocale")]) input.addEventListener("change", (e) => {
+    if (!e.target.files?.length) return;
+    let found;
+    try { found = scanFiles(e.target.files); }
+    catch (err) { e.target.value = ""; toast("Analyse impossible : " + (err?.message || err)); return; }
     state.albums = music.albumsScan || [];
     if (vit.scan && vit.scan.length) vitAddFiles(vit.scan, true);
     e.target.value = "";
