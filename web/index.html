@@ -1495,7 +1495,6 @@
     </button>
     <button class="btn pchip" id="profileBtn" type="button" aria-label="Changer de profil"><span class="pav" id="pav">T</span><span class="lbl" id="pname">Toi</span></button>
     <button class="btn" id="pick" type="button">Scanner un dossier</button>
-    <button class="btn" id="choisirFichiers" type="button">Choisir des fichiers</button>
     <button class="btn" id="reset" type="button" hidden>Revenir à la démo</button>
     <button class="btn iconbtn rcbtn" id="rcBtn" type="button" aria-label="Télécommande" hidden>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="9" r="2.2"/><path d="M10 15h.01M14 15h.01M10 18h.01M14 18h.01"/></svg>
@@ -5530,10 +5529,11 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
       const n = visibleItems().length, demo = !state.real && C("demoMode", false);
       const st = state.real ? `Ton dossier : ${n.toLocaleString("fr-FR")} titre${n > 1 ? "s" : ""}.` : demo ? "Démo : une bibliothèque d'exemple, inventée." : "Vide : aucun dossier pour l'instant.";
       return `<div class="frow" id="rlFolders"><div class="fl"><label>Mes dossiers</label><span class="help">${esc(st)} Choisis le dossier de tes films, séries, jeux ou musique : rien n'est envoyé, l'analyse reste dans cet appareil.</span></div>
-        <div class="fc"><button class="btn hot" type="button" id="rlScan">Scanner un dossier</button>${state.real ? `<button class="btn" type="button" id="rlDemo">Revenir à la démo</button>` : ""}</div></div>`;
+        <div class="fc"><button class="btn hot" type="button" id="rlScan">Scanner un dossier</button><button class="btn" id="choisirFichiers" type="button">Choisir des fichiers</button>${state.real ? `<button class="btn" type="button" id="rlDemo">Revenir à la démo</button>` : ""}</div></div>`;
     }
     document.addEventListener("click", (e) => {
-      const b = e.target.closest && e.target.closest("#rlScan, #rlDemo"); if (!b) return;
+      const b = e.target.closest && e.target.closest("#rlScan, #rlDemo, #choisirFichiers"); if (!b) return;
+      if (b.id === "choisirFichiers") { $("selectionLocale").click(); return; }
       if (b.id === "rlScan") { const p = $("pick"); if (p) p.click(); return; }
       const r = $("reset"); if (r) r.click();
       setTimeout(() => { try { if (!$("sscrim").hidden) { renderSettings(true); const s = $("rlScan"); if (s) s.focus(); } } catch (_) {} }, 0);
@@ -23358,7 +23358,6 @@ ${keys}
   $("vscrim").addEventListener("click", (e) => { if (e.target === $("vscrim")) closeVitrine(); });
   ["dragenter", "dragover"].forEach(ev => $("vpanel").addEventListener(ev, (e) => { e.preventDefault(); $("vpanel").classList.add("drop"); }));
   ["dragleave", "drop"].forEach(ev => $("vpanel").addEventListener(ev, (e) => { e.preventDefault(); $("vpanel").classList.remove("drop"); if (ev === "drop" && e.dataTransfer?.files?.length) vitAddFiles([...e.dataTransfer.files]); }));
-  $("choisirFichiers").addEventListener("click", () => $("selectionLocale").click());
   for (const input of [$("files"), $("selectionLocale")]) input.addEventListener("change", (e) => {
     if (!e.target.files?.length) return;
     let found;
