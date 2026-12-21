@@ -56,9 +56,11 @@ case "$QUOI" in
     # branche du module, par exemple une archive de l'ancien dépôt en branche par défaut)
     [ -f "$SRC/ci/module/fabriquer.sh" ] && [ ! -e "$SRC/web/index.html" ] && [ ! -e "$SRC/ci/module.sh" ] \
       || { echo "::error title=Module non valable::la branche récupérée n'est pas celle du module (main) — rien n'est posé."; exit 1; }
-    n=$( (cd "$SRC" && find . -path ./.git -prune -o \( -type f -o -type l \) -print) | sed 's|^\./||' | while IFS= read -r f; do [ -e "$f" ] && echo x; done | wc -l)
+    # Les illustrations et le README de chaque dépôt documentent leur version.
+    # Les exclure dans les deux étapes pour conserver les documents publics.
+    n=$( (cd "$SRC" && find . \( -path ./.git -o -path ./README.md -o -path ./docs/images \) -prune -o \( -type f -o -type l \) -print) | sed 's|^\./||' | while IFS= read -r f; do [ -e "$f" ] && echo x; done | wc -l)
     [ "$n" = 0 ] || { echo "::error title=Module non valable::$n fichier(s) du module existent déjà dans le dépôt public — rien n'est posé."; exit 1; }
-    tar -C "$SRC" --exclude=.git -cf - . | tar -xf -
+    tar -C "$SRC" --exclude=.git --exclude=./README.md --exclude=./docs/images -cf - . | tar -xf -
     rm -rf "$SRC"
     echo "module : posé" ;;
   deposer)
