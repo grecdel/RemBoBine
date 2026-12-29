@@ -5561,7 +5561,7 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
   }
 
   /* ================= Recherche, filtres et clavier visuel ================= */
-  const OSK = "abcdefghijklmnopqrstuvwxyz0123456789".split("").concat([" ", "⌫", "Effacer"]);
+  const OSK = "abcdefghijklmnopqrstuvwxyz0123456789".split("").concat([" ", "⌫", "Effacer", "Résultats"]);
   const FILT0 = () => ({ text: "", genre: "", decade: "", platform: "", players: "", quality: "", seen: "", fav: false });
   function matches(it) {
     const f = state.f;
@@ -5592,7 +5592,7 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
         ${sel("players", "Joueurs", [["solo", "Solo"], ["duo", "À deux ou plus"], ["multi", "À trois ou plus"]])}${sel("quality", "Qualité", [["4K", "4K"], ["HDR", "HDR"], ["1080p", "1080p"]])}${sel("seen", "Vu / non vu", [["seen", "Déjà vus"], ["unseen", "Pas encore vus"]])}
         <button class="btn toggle" type="button" data-qf="fav" aria-pressed="${state.f.fav}">♥ Favoris</button><button class="btn" type="button" id="qreset">Réinitialiser</button><button class="btn" type="button" id="oskToggle">⌨ Clavier</button>
       </div>
-      <div class="osk" id="osk" hidden>${OSK.map((k, i) => `<button type="button" data-osk="${i}" aria-label="${k === " " ? "Espace" : k}">${k === " " ? "␣" : esc(k)}</button>`).join("")}</div>
+      <div class="osk" id="osk" hidden>${OSK.map((k, i) => `<button type="button" data-osk="${i}" aria-label="${k === " " ? "Espace" : k}">${k === " " ? "␣" : k === "Résultats" ? "OK" : esc(k)}</button>`).join("")}</div>
       <div class="qres" id="qres"></div>`;
   }
   function updateResults() {
@@ -5617,19 +5617,26 @@ const hashStr = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= 
     o.hidden = state.osk == null;
     o.querySelectorAll("button").forEach((b, i) => b.classList.toggle("on", i === state.osk));
   }
+  function searchResultsFocus() {
+    state.osk = null; renderOsk();
+    const r = $("qres"), btn = (r && r.querySelector("[data-qi]")) || $("oskToggle");
+    if (btn) btn.focus();
+  }
   function oskPress(i) {
-    const k = OSK[i]; let t = state.f.text;
+    const k = OSK[i]; if (k === "Résultats") { searchResultsFocus(); return; } let t = state.f.text;
     t = k === "⌫" ? t.slice(0, -1) : k === "Effacer" ? "" : t + k;
     state.f.text = t; $("qtext").value = t; updateResults();
   }
   function searchAction(a, fromPad) {
-    if (a === "back") { closeSearch(); return; }
+    if (a === "back") { if (state.osk != null) searchResultsFocus(); else closeSearch(); return; }
     if (state.osk == null) { if (!fromPad) return; state.osk = 0; renderOsk(); return; }
     const n = OSK.length;
+    const grid = $("osk"), cols = grid ? getComputedStyle(grid).gridTemplateColumns.split(/\s+/).filter(Boolean).length : 10;
+    const step = cols >= 2 ? cols : 10;
     if (a === "right") state.osk = Math.min(n - 1, state.osk + 1);
     else if (a === "left") state.osk = Math.max(0, state.osk - 1);
-    else if (a === "down") state.osk = Math.min(n - 1, state.osk + 10);
-    else if (a === "up") state.osk = Math.max(0, state.osk - 10);
+    else if (a === "down") state.osk = Math.min(n - 1, state.osk + step);
+    else if (a === "up") state.osk = Math.max(0, state.osk - step);
     else if (a === "confirm") oskPress(state.osk);
     renderOsk();
   }
