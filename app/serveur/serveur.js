@@ -15,6 +15,8 @@ const os = require("os");
 const net = require("net");
 const crypto = require("crypto");
 const zlib = require("zlib");
+const { pipeline } = require("stream");
+const { interfaces } = require("./outils");
 const GZ = new Map();   // page et scripts déjà compressés (gzip), par fichier
 const { spawn, spawnSync } = require("child_process");
 const { scanLibrary, MIME, coverSig, coverUrl, setSecret } = require("./bibliotheque");
@@ -109,7 +111,7 @@ function createServer(opt = {}) {
   S.lecture = LX;
   function log(level, msg) { S.log.push({ t: Date.now(), level, msg: String(msg).slice(0, 500) }); if (S.log.length > 400) S.log.splice(0, S.log.length - 400); }
   function emitRoom(room) { const R = S.rooms.get(room); emit({ type: "room", room, peers: R ? [...R.entries()].map(([peer, x]) => ({ peer, presence: x.presence, name: x.name })) : [] }); }
-  function emit(ev) { const line = `data: ${JSON.stringify(ev)}\n\n`; for (const c of S.clients) { try { c.write(line); } catch (_) {} } }
+  function emit(ev) { const line = `data: ${JSON.stringify(ev)}\n\n`; for (const c of S.clients) { if (ev.type === "usb" && c.rbbGuest) continue; try { c.write(line); } catch (_) {} } }
   S.emit = emit;
   // seulement l'écran de la TV elle-même (manette virtuelle du téléphone : le moins de trafic possible)
   // (S.tvTaps : l'application de bureau y écoute la manette du téléphone pour la relayer au module, sur la même machine)
@@ -400,8 +402,8 @@ function createServer(opt = {}) {
   S.maison = MA;
 
   // ---------- état de la machine ----------
-  function ip() { for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === "IPv4" && !a.internal && !/^100\./.test(a.address)) return a.address; return "127.0.0.1"; }
-  function tailscaleIp() { for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === "IPv4" && /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a.address)) return a.address; return ""; }
+  function ip() { for (const a of interfaces()) if (a.family === "IPv4" && !a.internal && !/^100\./.test(a.address)) return a.address; return "127.0.0.1"; }
+  function tailscaleIp() { for (const a of interfaces()) if (a.family === "IPv4" && /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a.address)) return a.address; return ""; }
   // (température, disques, mémoire, Wi-Fi : voir systeme.js)
 
   // ---------- réponses HTTP ----------
@@ -427,20 +429,36 @@ function createServer(opt = {}) {
       req.on("error", () => { if (!over) { over = true; resolve({}); } }); });
   }
   async function sendFile(req, res, file, mime) {
-    let st; try { st = await fsp.stat(file); } catch (_) { return send(res, 404, { ok: false, err: "introuvable" }); }
+    // Ouvrir avant d'annoncer le statut : un fichier peut disparaître ou devenir illisible
+    // entre le scan et la lecture (USB retiré, permissions modifiées).
+    let fh, st;
+    try { fh = await fsp.open(file, "r"); st = await fh.stat(); }
+    catch (e) {
+      if (fh) await fh.close().catch(() => {});
+      const denied = e.code === "EACCES" || e.code === "EPERM";
+      const missing = e.code === "ENOENT" || e.code === "ENOTDIR";
+      return send(res, denied ? 403 : missing ? 404 : 503, { ok: false, err: denied ? "Fichier illisible (droits d'accès)." : missing ? "introuvable" : "Le disque ne répond pas." });
+    }
+    const finish = async () => { await fh.close().catch(() => {}); res.end(); };
+    if (!st.isFile()) { await fh.close().catch(() => {}); return send(res, 404, { ok: false, err: "introuvable" }); }
     const type = mime || MIME[path.extname(file).slice(1).toLowerCase()] || "application/octet-stream";
     const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || "");
+    let options = {}, status = 200, h = { "Content-Type": type, "Content-Length": st.size, "Accept-Ranges": "bytes" };
     if (range && (range[1] || range[2])) {
       let a = range[1] ? Number(range[1]) : st.size - Number(range[2]), z = range[1] && range[2] ? Number(range[2]) : st.size - 1;
       if (isNaN(a) || a < 0) a = 0; if (z >= st.size) z = st.size - 1;
-      if (a > z || a >= st.size) { res.writeHead(416, { "Content-Range": `bytes */${st.size}` }); return res.end(); }
-      res.writeHead(206, { "Content-Type": type, "Content-Length": z - a + 1, "Content-Range": `bytes ${a}-${z}/${st.size}`, "Accept-Ranges": "bytes" });
-      if (req.method === "HEAD") return res.end();
-      return fs.createReadStream(file, { start: a, end: z }).pipe(res);
+      if (a > z || a >= st.size) { res.writeHead(416, { "Content-Range": `bytes */${st.size}` }); return finish(); }
+      status = 206; h = { ...h, "Content-Length": z - a + 1, "Content-Range": `bytes ${a}-${z}/${st.size}` };
+      options = { start: a, end: z };
     }
-    res.writeHead(200, { "Content-Type": type, "Content-Length": st.size, "Accept-Ranges": "bytes" });
-    if (req.method === "HEAD") return res.end();
-    fs.createReadStream(file).pipe(res);
+    if (res.destroyed) { await fh.close().catch(() => {}); return; }
+    res.writeHead(status, h);
+    if (req.method === "HEAD" || !st.size) return finish();
+    // Une coupure USB durant le flux ferme uniquement cette réponse ; le serveur et les autres lectures survivent.
+    // pipeline ferme aussi le descripteur quand le lecteur ferme sa connexion.
+    pipeline(fh.createReadStream(options), res, (e) => {
+      if (e && e.code !== "ERR_STREAM_PREMATURE_CLOSE") log("warn", "lecture locale interrompue : " + (e.code || "erreur"));
+    });
   }
   // un fichier de la bibliothèque n'est servi que s'il est VRAIMENT dans un dossier de médias (lien symbolique ou
   // liste .m3u piégés vers /etc, les réglages du serveur… : refusés) ; les jaquettes peuvent aussi venir du cache des fiches
@@ -664,6 +682,11 @@ function createServer(opt = {}) {
     if (p === "/api/stream") {
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
       res.write(`data: ${JSON.stringify({ type: "hello", name: S.cfg.name })}\n\n`);
+      // Un disque peut être branché avant le démarrage ou pendant que l'écran est fermé.
+      // L'état initial est individuel, sans exposer les chemins aux invités.
+      if (!W.guest) for (const d of MA.usb) {
+        if (!S.roots.includes(d.path)) res.write(`data: ${JSON.stringify({ type: "usb", path: d.path, name: d.name, inLib: false })}\n\n`);
+      }
       S.clients.add(res); res.rbbTv = isLocal(req); res.rbbGuest = !!W.guest;   // l'écran de la TV elle-même (kiosque) ; un invité (pas les nouvelles des mises à jour)
       try { req.socket.setNoDelay(true); } catch (_) {}   // manette du téléphone : chaque touche part tout de suite
       const ka = setInterval(() => { try { res.write(": ping\n\n"); } catch (_) {} }, 25000);
@@ -1009,7 +1032,7 @@ let ifCache = { t: 0, nets: [] };
 function ownNets() {   // le réseau de chaque carte de cette machine (adresse + masque), relu toutes les 30 s
   if (Date.now() - ifCache.t > 30000) {
     const nets = [];
-    try { for (const a of Object.values(os.networkInterfaces()).flat()) if (a && a.family === "IPv4" && a.netmask) { const m = ip4n(a.netmask); if (m >= 0) nets.push([ip4n(a.address), m]); } } catch (_) {}
+    try { for (const a of interfaces()) if (a && a.family === "IPv4" && a.netmask) { const m = ip4n(a.netmask); if (m >= 0) nets.push([ip4n(a.address), m]); } } catch (_) {}
     ifCache = { t: Date.now(), nets };
   }
   return ifCache.nets;
