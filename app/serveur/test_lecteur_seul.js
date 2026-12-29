@@ -122,7 +122,7 @@ check(S.etatLinux(run, memD).musique === false, "xdg-mime qui répond Rembobine 
 
 // ---------- « Ouvrir avec » : raccourci Linux, paquet MIME, Windows ----------
 const lm = S.ligneMime();
-check(/^MimeType=video\/x-matroska;.*audio\/mpeg;.*application\/x-snes-rom;.*application\/x-rembobine-jeu;$/.test(lm), "ligne MimeType= du raccourci (vidéo, musique, jeux)");
+check(/^MimeType=image\/png;image\/jpeg;image\/webp;model\/stl;application\/sla;video\/x-matroska;.*audio\/mpeg;.*application\/x-snes-rom;.*application\/x-rembobine-jeu;$/.test(lm), "ligne MimeType= du raccourci (images, STL, vidéo, musique, jeux)");
 const inst = fs.readFileSync(path.join(__dirname, "..", "linux", "installer.sh"), "utf8");
 check(inst.includes(lm), "installer.sh écrit la même ligne MimeType=");
 check(fs.readFileSync(path.join(__dirname, "..", "linux", "rembobine-mime.xml"), "utf8") === S.mimeXml(), "rembobine-mime.xml à jour (node -e \"…mimeXml()\")");

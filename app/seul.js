@@ -28,11 +28,15 @@ const DISQUES = ["iso", "cso", "rvz", "wbfs", "gcm", "gcz", "ciso", "wad", "xiso
 const JEUX = [...Object.keys(EJS), ...DISQUES, "zip", "7z"];
 // pour « Ouvrir avec » : pas les extensions trop communes à d'autres usages (archives, certificats, disques d'installation)
 const PAS_ASSOCIEES = new Set(["zip", "7z", "crt", "img", "tap", "dsk", "prg"]);
-const ASSOCIEES = { video: VIDEO, musique: MUSIQUE, jeu: JEUX.filter((e) => !PAS_ASSOCIEES.has(e)) };
+const IMAGE = ["png", "jpg", "jpeg", "webp"];
+const MODELE = ["stl"];
+const ASSOCIEES = { image: IMAGE, modele: MODELE, video: VIDEO, musique: MUSIQUE, jeu: JEUX.filter((e) => !PAS_ASSOCIEES.has(e)) };
 
 const ext = (f) => path.extname(String(f || "")).slice(1).toLowerCase();
 function genre(file) {
   const e = ext(file);
+  if (IMAGE.includes(e)) return "image";
+  if (MODELE.includes(e)) return "modele";
   if (VIDEO.includes(e)) return "video";
   if (MUSIQUE.includes(e)) return "musique";
   if (JEUX.includes(e)) return "jeu";
@@ -212,6 +216,7 @@ function routeOuverture(etat, file) {
 // Linux : les types MIME (freedesktop shared-mime-info) ; quelques formats de jeu n'en ont pas : Rembobine les décrit
 // lui-même (paquet MIME « rembobine.xml », installé avec le raccourci).
 const MIME = {
+  image: ["image/png", "image/jpeg", "image/webp"], modele: ["model/stl", "application/sla"],
   video: ["video/x-matroska", "video/mp4", "video/x-m4v", "video/x-msvideo", "video/avi", "video/quicktime", "video/webm", "video/mp2t", "video/vnd.dlna.mpeg-tts",
     "video/mpeg", "video/x-ms-wmv", "video/x-flv", "video/ogg", "video/3gpp", "video/dvd", "video/x-ogm+ogg"],
   musique: ["audio/mpeg", "audio/flac", "audio/x-flac", "audio/ogg", "audio/x-vorbis+ogg", "audio/x-opus+ogg", "audio/mp4", "audio/x-m4a", "audio/aac", "audio/x-aac",
@@ -228,7 +233,7 @@ function mimeXml() {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<!-- Rembobine : formats de jeu sans type commun (pour « Ouvrir avec ») -->\n<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">\n  <mime-type type="application/x-rembobine-jeu">\n    <comment>Jeu (Rembobine)</comment>\n    <comment xml:lang="fr">Jeu (Rembobine)</comment>\n${SANS_MIME.map((e) => `    <glob pattern="*.${e}"/>`).join("\n")}\n  </mime-type>\n</mime-info>\n`;
 }
 // la ligne MimeType= du raccourci : Rembobine apparaît dans « Ouvrir avec » sans devenir le lecteur par défaut
-const ligneMime = () => "MimeType=" + [...MIME.video, ...MIME.musique, ...MIME.jeu].join(";") + ";";
+const ligneMime = () => "MimeType=" + Object.values(MIME).flat().join(";") + ";";
 
 // Linux : faire / défaire « Rembobine par défaut » pour un genre. run(cmd, args) → { status, stdout } (synchrone).
 // Avant de prendre la place, on retient le lecteur d'avant pour chaque type (retour arrière possible).
@@ -287,8 +292,8 @@ function etatLinux(run, memoire) {
 // Windows : l'inscription « Ouvrir avec » (sans devenir le lecteur par défaut), dans HKEY_CURRENT_USER (sans droits
 // d'administrateur). Rembobine apparaît alors aussi dans Paramètres → Applications → Applications par défaut, où
 // l'utilisateur choisit lui-même (depuis Windows 10, une appli ne peut plus se mettre par défaut toute seule).
-const PROGID = { video: "Rembobine.Video", musique: "Rembobine.Musique", jeu: "Rembobine.Jeu" };
-const NOM_GENRE = { video: "Vidéo", musique: "Musique", jeu: "Jeu" };
+const PROGID = { image: "Rembobine.Image", modele: "Rembobine.Modele", video: "Rembobine.Video", musique: "Rembobine.Musique", jeu: "Rembobine.Jeu" };
+const NOM_GENRE = { image: "Image", modele: "Modèle STL", video: "Vidéo", musique: "Musique", jeu: "Jeu" };
 function regWindows(exe) {
   const q = (s) => '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
   const cmd = q(`"${exe}" "%1"`), ico = q(`${exe},0`);
