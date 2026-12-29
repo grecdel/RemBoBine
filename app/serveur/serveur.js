@@ -268,10 +268,17 @@ function createServer(opt = {}) {
     setTimeout(() => { try { p.proc.kill(); } catch (_) {} }, 800);
   }
   // files : un fichier (film, épisode) ou une liste (album : les pistes ; diaporama : les photos)
+  function lireLocal(f, repertoire = false) {
+    if (!libFile(f)) return false;
+    try { const st = fs.statSync(f); if (!(st.isFile() || (repertoire && st.isDirectory()))) return false; fs.accessSync(f, fs.constants.R_OK); return true; } catch (_) { return false; }
+  }
   async function playOnTv(files, key, title, o = {}) {
     const bin = mpvBin(); if (!bin) return { ok: false, err: "Le lecteur mpv n'est pas installé sur cet appareil." };
-    await stopPlayer();
     const list = Array.isArray(files) ? files : [files], single = list.length === 1 && !o.photos;
+    // Les URL optiques viennent exclusivement de Maison, jamais d'une requête utilisateur.
+    const optical = !!o.args && list.length === 1 && /^(cdda|dvd|bd):\/\/$/.test(list[0]);
+    if (!list.length || (!optical && !list.every((f) => lireLocal(f)))) return { ok: false, err: "Ce média est absent, inaccessible ou hors de la bibliothèque. Vérifie le disque." };
+    await stopPlayer();
     const start = single && (S.prog[key] && S.prog[key].pos > 30 && S.prog[key].pos < (S.prog[key].dur || Infinity) - 60) ? Math.floor(S.prog[key].pos) : 0;
     // le lecteur de cartouches tape des chiffres comme un clavier : dans mpv, ils changeraient le volume ou les couleurs
     const conf = path.join(S.data, "mpv-input.conf");
@@ -296,6 +303,7 @@ function createServer(opt = {}) {
     let proc; try { proc = spawn(bin, args, { stdio: "ignore", env: require("./outils").env() }); } catch (e) { return { ok: false, err: String(e) }; }
     const pl = { proc, key, title, start, pos: start, dur: 0, paused: false, id: o.id || key, kind: o.kind || "film", ui };
     S.player = pl;
+    const launched = new Promise((resolve) => { proc.once("spawn", () => resolve(true)); proc.once("error", () => resolve(false)); });
     // la position est relevée régulièrement : reprise au bon endroit la prochaine fois
     pl.timer = setInterval(async () => {
       if (S.player !== pl) return;
@@ -315,7 +323,8 @@ function createServer(opt = {}) {
       if (pl.dur && pl.pos > pl.dur - 90) { S.prog[key] = { pos: 0, dur: pl.dur, t: Date.now(), seen: true }; saveProg(); }
       else if (single && pl.savedAt) saveProg();   // dernière position relevée
     });
-    proc.on("error", (e) => { log("error", "mpv : " + e.message); if (S.player === pl) S.player = null; });
+    proc.on("error", (e) => { clearInterval(pl.timer); LX.stopped(pl); log("error", "mpv : " + (e.code || "erreur")); if (S.player === pl) S.player = null; });
+    if (!await launched) return { ok: false, err: "Impossible de démarrer le lecteur mpv sur cet appareil." };
     log("info", `lecture sur la TV : ${title}`);
     emit({ type: "playing", key, id: pl.id, kind: pl.kind, title, pos: start, dur: 0, paused: false });
     return { ok: true, start };
@@ -370,6 +379,7 @@ function createServer(opt = {}) {
   }
   S.debranche = debranche;
   function playGame(it) {
+    if (!lireLocal(it.file, it.heavy && it.sys === "ps3")) return { ok: false, err: "Ce jeu est absent, inaccessible ou hors de la bibliothèque. Vérifie le disque." };
     // BIOS indispensable absent (PC Engine CD, Mega-CD, Famicom Disk System, Neo Geo) : un message clair plutôt qu'un écran noir
     const bi = it.pub && it.pub.bios;
     if (bi) { bi.ok = !!biosFind(bi.key, S.roots, it.file); if (bi.requis && !bi.ok) return { ok: false, err: `BIOS manquant ou non reconnu : ${bi.txt}. Dépose un dump valide dans le dossier BIOS (il vient de ta console).` }; }
@@ -788,7 +798,7 @@ function createServer(opt = {}) {
       { const off = debranche(it); if (off) return send(res, 200, off); }
       let file = it.parts || it.file, key = it.id, title = it.title;   // film en plusieurs morceaux : lus à la suite
       if (it.kind === "serie") {
-        const ep = (b.ep && S.lib.byId.get(String(b.ep))) || nextEpisode(it); if (!ep) return send(res, 200, { ok: false, err: "Aucun épisode." });
+        const ep = b.ep ? (it.episodes || []).find((e) => e.id === String(b.ep)) : nextEpisode(it); if (!ep) return send(res, 200, { ok: false, err: b.ep ? "Cet épisode ne fait pas partie de cette série." : "Aucun épisode." });
         file = ep.file; key = ep.id; title = `${it.title} · S${ep.s}E${ep.e}`;
       }
       if (it.kind === "episode") { file = it.file; title = it.title; }
