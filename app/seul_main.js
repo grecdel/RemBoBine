@@ -18,15 +18,25 @@ const typeDe = (f) => TYPES[path.extname(f).slice(1).toLowerCase()] || "applicat
 
 // un fichier, en entier ou par morceaux (en-tête Range : avancer dans un morceau, un film)
 function servir(file, req) {
-  let st; try { st = fs.statSync(file); if (!st.isFile()) throw new Error(); } catch (_) { return new Response("absent", { status: 404 }); }
+  let fd, st;
+  const fermer = () => { if (fd !== undefined) { try { fs.closeSync(fd); } catch (_) {} fd = undefined; } };
+  try { fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK || 0)); st = fs.fstatSync(fd); if (!st.isFile()) { fermer(); return new Response("absent", { status: 404 }); } }
+  catch (e) { fermer(); const code = e.code === "EACCES" || e.code === "EPERM" ? 403 : e.code === "ENOENT" || e.code === "ENOTDIR" ? 404 : 503; return new Response("", { status: code }); }
   const size = st.size, h = { "Content-Type": typeDe(file), "Accept-Ranges": "bytes", "Cache-Control": "no-store" };
-  const m = /^bytes=(\d*)-(\d*)$/.exec(String((req && req.headers.get("range")) || "").trim());
-  if (m && size > 0 && (m[1] || m[2])) {
-    let a = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2])), z = m[1] && m[2] ? Math.min(size - 1, Number(m[2])) : size - 1;
-    if (a >= size || a > z) return new Response("", { status: 416, headers: { "Content-Range": `bytes */${size}` } });
-    return new Response(Readable.toWeb(fs.createReadStream(file, { start: a, end: z })), { status: 206, headers: { ...h, "Content-Range": `bytes ${a}-${z}/${size}`, "Content-Length": String(z - a + 1) } });
+  const range = String((req && req.headers.get("range")) || "").trim();
+  const m = /^bytes=(\d*)-(\d*)$/.exec(range);
+  let status = 200, options = {}, headers = { ...h, "Content-Length": String(size) };
+  const refus = () => { fermer(); return new Response("", { status: 416, headers: { "Content-Range": `bytes */${size}` } }); };
+  if (range) {
+    if (!m || !size || (!m[1] && !m[2])) return refus();
+    const a = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2])), z = m[1] && m[2] ? Math.min(size - 1, Number(m[2])) : size - 1;
+    if (!Number.isSafeInteger(a) || !Number.isSafeInteger(z) || a >= size || a > z) return refus();
+    status = 206; options = { start: a, end: z }; headers = { ...h, "Content-Range": `bytes ${a}-${z}/${size}`, "Content-Length": String(z - a + 1) };
   }
-  return new Response(size ? Readable.toWeb(fs.createReadStream(file)) : "", { status: 200, headers: { ...h, "Content-Length": String(size) } });
+  if (!size || (req && req.method === "HEAD")) { fermer(); return new Response(null, { status, headers }); }
+  // Le descripteur déjà ouvert évite de relancer une ouverture asynchrone après avoir annoncé 200.
+  const stream = fs.createReadStream(file, { fd, autoClose: true, ...options }); fd = undefined;
+  return new Response(Readable.toWeb(stream), { status, headers });
 }
 
 module.exports = function createSeul(o) {
