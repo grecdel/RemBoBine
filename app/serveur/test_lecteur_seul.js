@@ -61,7 +61,7 @@ const psx = S.choisirEmulateur(put("Jeux/PlayStation/Aventure.chd"), roots);
 check(psx.core === "psx" && psx.bios && psx.bios.ok === false && psx.bios.requis === false, "PlayStation : BIOS facultatif, absent, signalé");
 fs.mkdirSync(path.join(roots[0], "BIOS"), { recursive: true }); fs.writeFileSync(path.join(roots[0], "BIOS", "scph5501.bin"), Buffer.alloc(8));
 const psx2 = S.choisirEmulateur(path.join(T, "Jeux/PlayStation/Aventure.chd"), roots);
-check(psx2.bios.ok && psx2.bios.fichier.endsWith("scph5501.bin"), "BIOS trouvé dans Rembobine/BIOS (jamais téléchargé)");
+check(!psx2.bios.ok && /empreinte/.test(psx2.bios.sans), "BIOS factice trouvé mais refusé, repli HLE");
 const fds = S.choisirEmulateur(put("Jeux/Disque.fds"), roots);
 check(fds.bios && fds.bios.requis && !fds.bios.ok, "Famicom Disk System sans BIOS : refusé avec explication");
 // le code ne télécharge jamais de BIOS : aucune adresse d'internet dans la logique du lecteur seul

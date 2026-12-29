@@ -172,6 +172,45 @@ async function scanLibrary(roots, onCount = () => {}, o = {}) {
   let n = 0; const count = () => { n++; if (n % 200 === 0) onCount(n); };
   const items = [], byId = new Map(), V = createVue(o.memo, o);
   let root = "";
+  // Réserver l'identifiant historique à SA racine. Deux disques pouvant contenir exactement le
+  // même chemin relatif, ne jamais réutiliser l'identifiant de l'un pour lire le fichier de l'autre.
+  // Les réservations suivent le cache local, même en cas de scan complet, disque absent ou redémarrage.
+  const ownerPrefix = "id-root|", owners = new Map(), validId = /^[a-z][0-9a-f]{14}(?:-[0-9a-f]{12})?$/;
+  const ownerFor = (base) => {
+    let a = owners.get(base);
+    if (!a) { a = new Map(); owners.set(base, a); }
+    return a;
+  };
+  if (o.memo) for (const [k, x] of o.memo) {
+    if (typeof k !== "string" || !k.startsWith(ownerPrefix) || !x || !Array.isArray(x.v)) continue;
+    const base = k.slice(ownerPrefix.length); if (!validId.test(base)) continue;
+    const a = ownerFor(base);
+    for (const pair of x.v) if (Array.isArray(pair) && typeof pair[0] === "string" && validId.test(pair[1] || "") && ![...a.values()].includes(pair[1])) a.set(pair[0], pair[1]);
+  }
+  // Migration conservatrice d'une bibliothèque gardée qui date d'avant ces réservations :
+  // préserver les IDs des titres connus, y compris si leur disque est déjà hors ligne.
+  const seed = (kind, f, r, id) => {
+    if (!f || !r || !validId.test(id || "")) return;
+    const rel = path.relative(r, f);
+    if (!rel || path.isAbsolute(rel) || rel === ".." || rel.startsWith(".." + path.sep)) return;
+    const a = ownerFor(idOf(kind, rel));
+    if (!a.has(r) && ![...a.values()].includes(id)) a.set(r, id);
+  };
+  for (const it of (o.previous && o.previous.items) || []) {
+    const f = it.kind === "serie" ? it.dir : (it.kind === "album" || it.kind === "photos") && it.files && it.files[0] ? path.dirname(it.files[0]) : it.file;
+    seed(it.kind, f, it.root, it.id);
+    for (const ep of it.episodes || []) seed("episode", ep.file, it.root, ep.id);
+  }
+  const idFor = (kind, rel) => {
+    const base = idOf(kind, rel), a = ownerFor(base);
+    if (!a.has(root)) {
+      let id = a.size ? base + "-" + crypto.createHash("sha256").update(root).digest("hex").slice(0, 12) : base;
+      // Éviter même une collision improbable de hash tronqué.
+      for (let n = 1; [...a.values()].includes(id); n++) id = base + "-" + crypto.createHash("sha256").update(root + "|" + n).digest("hex").slice(0, 12);
+      a.set(root, id);
+    }
+    return a.get(root);
+  };
   // le dossier d'un titre, relatif à sa racine et toujours avec des « / » (« Films/Science-fiction ») : la page s'en sert
   // pour « Un dossier » (Personnaliser l'accueil) ; jamais le chemin complet du disque
   const relDir = (d) => path.relative(root, d).split(path.sep).filter(Boolean).join("/");
@@ -197,7 +236,7 @@ async function scanLibrary(roots, onCount = () => {}, o = {}) {
           if (++k % 200 === 0) await breathe();
           const dir = path.dirname(f), alone = dir !== base && perDir.get(dir) === 1;
           const t = cleanTitle(alone ? path.basename(dir) : path.basename(f));
-          const rel = path.relative(root, f), id = idOf("film", rel), cov = await coverFor(f, dir, alone, V);
+          const rel = path.relative(root, f), id = idFor("film", rel), cov = await coverFor(f, dir, alone, V);
           add({ id, kind: "film", title: t.title, file: f, coverFile: cov,
             pub: { id, kind: "film", title: t.title, year: t.year || "", ext: ext(f), cover: cov ? coverUrl(id) : "", size: V.size(f), dir: relDir(dir), added: quand(f) } });
         }
@@ -208,13 +247,13 @@ async function scanLibrary(roots, onCount = () => {}, o = {}) {
           if (!sd.isDirectory() || sd.name.startsWith(".")) continue;
           const dir = path.join(base, sd.name), files = []; await walk(dir, files, count, V); await V.statAll(files.filter(STATS));
           const vids = files.filter((f) => VIDEO.has(ext(f)) && !BP.extraKind(f, dir)).sort(collator.compare); if (!vids.length) continue;
-          const t = cleanTitle(sd.name), rel = path.relative(root, dir), id = idOf("serie", rel);
+          const t = cleanTitle(sd.name), rel = path.relative(root, dir), id = idFor("serie", rel);
           let auto = 0; const eps = [];
           for (const f of vids) {
             const nm = path.basename(f);
             let s = 1, e = 0; const m = /s(\d{1,2})\s*e(\d{1,3})/i.exec(nm) || /\b(\d{1,2})x(\d{1,3})\b/i.exec(nm);
             if (m) { s = Number(m[1]); e = Number(m[2]); } else { const sm = /(?:saison|season|s)\s*(\d{1,2})/i.exec(path.relative(dir, path.dirname(f))); if (sm) s = Number(sm[1]); e = ++auto; }
-            const eid = idOf("episode", path.relative(root, f));
+            const eid = idFor("episode", path.relative(root, f));
             eps.push({ id: eid, kind: "episode", title: `${t.title} · S${s}E${e}`, s, e, file: f });
           }
           eps.sort((a, b) => a.s - b.s || a.e - b.e);
@@ -248,12 +287,12 @@ async function scanLibrary(roots, onCount = () => {}, o = {}) {
           // une image de disque (.iso…) est reconnue en lisant son en-tête : souvenir tant que le fichier ne change pas
           const sys = forced || (["iso", "rvz", "img"].includes(e) ? V.recall("sys|" + f, V.sig(f) + "|" + base, () => CS.consoleOf(f, base) || sysOf(f, base)) : CS.consoleOf(f, base) || sysOf(f, base)); if (!sys) continue;
           const name = path.basename(f), region = CS.regionOf(name);
-          const t = cleanTitle(name.replace(/\s*[([][^)\]]*[)\]]/g, " ")), rel = path.relative(root, f), id = idOf("game", rel);
+          const t = cleanTitle(name.replace(/\s*[([][^)\]]*[)\]]/g, " ")), rel = path.relative(root, f), id = idFor("game", rel);
           const cov = forced ? await coverFor(null, f, true, V) : await coverFor(f, path.dirname(f), false, V);
           const heavy = !!CS.CONSOLES[sys];
           // année, joueurs, hack, traduction, disque, BIOS, aperçu vidéo, codes de triche (voir jeux.js) : souvenir tant que
           // le jeu, son dossier (aperçus, triche posés à côté) et les dossiers BIOS / Triche / Bases ne changent pas
-          const jx = forced ? { pub: {} } : { pub: V.recall("jeu|" + f, [V.sig(f), V.tree(path.dirname(f), 2), sigJeux(), sys, base, t.title].join("|"), () => J.infoJeu(f, name, sys, base, roots, t.title).pub) };
+          const jx = forced ? { pub: {} } : { pub: V.recall("jeu|" + f, ["fw-ident-v1", V.sig(f), V.tree(path.dirname(f), 2), sigJeux(), sys, base, t.title].join("|"), () => J.infoJeu(f, name, sys, base, roots, t.title).pub) };
           add({ id, kind: "game", title: t.title, file: f, sys, heavy, coverFile: cov,
             pub: { id, kind: "game", title: t.title, platform: heavy ? CS.CONSOLES[sys].nom : SYS_NAME[sys] || sys, sys, ext: e, region, heavy, cover: cov ? coverUrl(id) : "", dir: relDir(path.dirname(f)), added: quand(f), ...jx.pub } });
         }
@@ -264,7 +303,7 @@ async function scanLibrary(roots, onCount = () => {}, o = {}) {
         for (const f of files) { const ok = kind === "album" ? AUDIO.has(ext(f)) : IMAGE.has(ext(f)); if (!ok) continue; const d = path.dirname(f); if (!dirs.has(d)) dirs.set(d, []); dirs.get(d).push(f); }
         for (const [d, list] of dirs) {
           list.sort(collator.compare);
-          const rel = path.relative(root, d), id = idOf(kind, rel), name = path.basename(d);
+          const rel = path.relative(root, d), id = idFor(kind, rel), name = path.basename(d);
           if (kind === "album") {
             let artist = "", title = name; const am = /^(.+?)\s+-\s+(.+)$/.exec(name);
             if (am) { artist = am[1]; title = am[2]; } else if (path.dirname(d) !== base) artist = path.basename(path.dirname(d));
@@ -284,17 +323,46 @@ async function scanLibrary(roots, onCount = () => {}, o = {}) {
         for (const f of files) {
           if (!BOOK.has(ext(f))) continue;
           const nm = path.basename(f).replace(/\.[^.]+$/, ""); let author = "", title = nm; const am = /^(.+?)\s+-\s+(.+)$/.exec(nm); if (am) { author = am[1]; title = am[2]; }
-          const rel = path.relative(root, f), id = idOf("book", rel), cov = await coverFor(f, path.dirname(f), false, V);
+          const rel = path.relative(root, f), id = idFor("book", rel), cov = await coverFor(f, path.dirname(f), false, V);
           add({ id, kind: "book", title, file: f, coverFile: cov, pub: { id, kind: "book", title, author, ext: ext(f), size: V.size(f), cover: cov ? coverUrl(id) : "" } });
         }
       }
     }
   }
+  for (const [base, a] of owners) V.memo.set(ownerPrefix + base, { s: "1", v: [...a] });
   onCount(n);
   // jeux à plusieurs disques : un seul jeu, avec la liste de ses disques
   const kept = J.regrouper(items, byId, coverUrl); items.length = 0; items.push(...kept);
   items.sort((a, b) => collator.compare(a.title, b.title));
   return { items, byId, vue: V };
+}
+
+// Le navigateur historique identifie les films/séries/jeux/albums par « d:<genre>:<titre> ».
+// Conserver CET alias pour le propriétaire précédent et en fournir un nouveau aux homonymes.
+// Sinon des ID serveur pourtant distincts partageraient leur historique au niveau des cartes.
+function clientIds(lib, previous, oldMemo, nextMemo) {
+  const prefix = "client-id|", ids = new Map(), used = new Set(), kinds = new Set(["film", "serie", "game", "album"]);
+  const remember = (id, value) => {
+    if (typeof id !== "string" || typeof value !== "string" || !(value.startsWith("d:") || value === "gbx:" + id) || ids.has(id) || used.has(value)) return false;
+    ids.set(id, value); used.add(value); return true;
+  };
+  if (oldMemo) for (const [k, x] of oldMemo) {
+    if (typeof k === "string" && k.startsWith(prefix) && x && typeof x.v === "string") remember(k.slice(prefix.length), x.v);
+  }
+  const assign = (it) => {
+    if (!it || !it.pub || !kinds.has(it.kind)) return;
+    if (!ids.has(it.id)) {
+      const legacy = `d:${it.kind}:${String(it.pub.title || it.title || "")}`;
+      // Historique ambigu hérité (deux titres préexistants portant déjà le même alias) :
+      // garder le premier titulaire connu ; ne pas recopier une reprise ou un favori sur le second.
+      remember(it.id, it.pub.clientId || legacy) || remember(it.id, "gbx:" + it.id);
+    }
+    it.pub.clientId = ids.get(it.id);
+  };
+  // Préserver l'ordre des propriétaires connus avant l'arrivée d'un disque homonyme.
+  for (const it of (previous && previous.items) || []) assign(it);
+  for (const it of lib.items) assign(it);
+  if (nextMemo) for (const [id, value] of ids) nextMemo.set(prefix + id, { s: "1", v: value });
 }
 
 // les jaquettes sont servies avec une signature (l'appli les affiche sans ajouter la clé d'appairage)
@@ -304,4 +372,4 @@ function coverSig(id) { return crypto.createHmac("sha256", SECRET).update("cover
 function coverUrl(id) { return `/cover/${id}?k=${coverSig(id)}`; }
 function cleanTrack(n) { return n.replace(/\.[^.]+$/, "").replace(/^\s*(\d{1,3})[\s.\-_]+/, "").replace(/_/g, " ").trim(); }
 
-module.exports = { scanLibrary, createVue, idOf, cleanTitle, MIME, coverSig, coverUrl, setSecret };
+module.exports = { scanLibrary, createVue, clientIds, idOf, cleanTitle, MIME, coverSig, coverUrl, setSecret };

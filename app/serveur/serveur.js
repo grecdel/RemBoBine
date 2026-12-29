@@ -19,7 +19,7 @@ const { pipeline } = require("stream");
 const { interfaces } = require("./outils");
 const GZ = new Map();   // page et scripts déjà compressés (gzip), par fichier
 const { spawn, spawnSync } = require("child_process");
-const { scanLibrary, MIME, coverSig, coverUrl, setSecret } = require("./bibliotheque");
+const { scanLibrary, clientIds, MIME, coverSig, coverUrl, setSecret } = require("./bibliotheque");
 const { createFiches } = require("./fiches");
 const BP = require("./bibliotheque_plus");
 const { createInstaller } = require("./installer");
@@ -146,12 +146,12 @@ function createServer(opt = {}) {
     emit({ type: "scan", running: true });
     try {
       const t0 = Date.now(), prev = S.lib;
-      const lib = await scanLibrary(S.roots, (n) => { S.scan.files = n; }, { memo: MEM.memo, full: !!o.full });
+      const lib = await scanLibrary(S.roots, (n) => { S.scan.files = n; }, { memo: MEM.memo, full: !!o.full, previous: prev });
       BP.enrich(lib, { cleanTitle: require("./bibliotheque").cleanTitle, coverUrl, vue: lib.vue }); BPR.saisons.apply(lib, coverUrl);
       FI.apply(lib.items, coverUrl, lib.byId);
       PF.applyNfo(lib.items, lib.vue);   // âge conseillé lu dans les .nfo (passe devant internet)
       const ch = MEM.merge(lib, prev, S.roots);   // disque débranché : ses titres restent, hors ligne
-      const V = lib.vue; MEM.memo = V.memo;
+      const V = lib.vue; clientIds(lib, prev, MEM.memo, V.memo); MEM.memo = V.memo;
       const pubSig = pubSigOf(lib.items);
       const changed = pubSig !== S.lib.pubSig;
       S.lib = { items: lib.items, byId: lib.byId, t: changed || !S.lib.t ? Date.now() : S.lib.t, at: Date.now(), pubSig };
@@ -372,7 +372,7 @@ function createServer(opt = {}) {
   function playGame(it) {
     // BIOS indispensable absent (PC Engine CD, Mega-CD, Famicom Disk System, Neo Geo) : un message clair plutôt qu'un écran noir
     const bi = it.pub && it.pub.bios;
-    if (bi) { bi.ok = !!biosFind(bi.key, S.roots, it.file); if (bi.requis && !bi.ok) return { ok: false, err: `BIOS manquant : ${bi.txt}. Dépose-le dans le dossier BIOS (il vient de ta console).` }; }
+    if (bi) { bi.ok = !!biosFind(bi.key, S.roots, it.file); if (bi.requis && !bi.ok) return { ok: false, err: `BIOS manquant ou non reconnu : ${bi.txt}. Dépose un dump valide dans le dossier BIOS (il vient de ta console).` }; }
     // consoles lourdes (PSP → PS3, GameCube, Wii, Xbox) : les vrais émulateurs installés sur cette machine
     if (it.heavy) { const r = CS.launch(it.sys, it.file, S.roots, log); if (r.ok) emit({ type: "game", title: it.title }); return r; }
     const ra = opt.retroarch || which("retroarch");
@@ -976,7 +976,8 @@ function createServer(opt = {}) {
     try {
       const t0 = Date.now(), kept = await MEM.load(S.roots, memCheck());
       if (kept && kept.items.length) {
-        FI.apply(kept.items, coverUrl, kept.byId); BPR.saisons.apply(kept, coverUrl);   // fiches trouvées depuis (gardées à part)
+        FI.apply(kept.items, coverUrl, kept.byId); BPR.saisons.apply(kept, coverUrl);
+        clientIds(kept, kept, MEM.memo, MEM.memo);   // fiches trouvées depuis (gardées à part)
         S.lib = { items: kept.items, byId: kept.byId, t: kept.at || Date.now(), at: kept.at, stored: true, pubSig: pubSigOf(kept.items) };
         log("info", `bibliothèque gardée relue : ${kept.items.length} éléments en ${Date.now() - t0} ms (analyse du ${new Date(kept.at).toLocaleString("fr-FR")})`);
       }
