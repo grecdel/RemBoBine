@@ -45,6 +45,10 @@
   .btn { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 9px 18px; font-size: 15px; }
   .btn.hot { background: var(--accent); color: var(--ink); border-color: var(--accent); font-weight: 700; }
 
+  #visuel {position:fixed;inset:64px 14px 14px;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:12px;text-align:center;}
+  #visuel img,#visuel canvas {width:100%;height:100%;min-height:0;object-fit:contain;touch-action:none;}
+  #visuel .row {margin-top:4px} #visuel small {color:var(--muted);overflow-wrap:anywhere;}
+  @media(max-width:550px){#visuel .btn{padding:9px 12px;}}
   /* vidéo (quand le lecteur mpv n'est pas là : le lecteur intégré) */
   #video { position: fixed; inset: 0; width: 100%; height: 100%; background: #000; }
 
@@ -102,6 +106,7 @@
 <div id="message" class="centre" hidden><div class="msg"><b id="msgT"></b><span id="msgD"></span><div class="row" id="msgB"></div></div></div>
 
 <video id="video" hidden playsinline></video>
+<section id="visuel" hidden><img id="imageSeule" hidden alt="Image locale"><canvas id="modeleSeul" hidden tabindex="0" aria-label="Modèle STL : flèches pour tourner, plus ou moins pour zoomer"></canvas><div><small id="visuelInfos" aria-live="polite"></small><div class="row" id="visuelCmd" hidden><button type="button" class="btn" id="stlLeft" aria-label="Tourner à gauche">←</button><button type="button" class="btn" id="stlRight" aria-label="Tourner à droite">→</button><button type="button" class="btn" id="stlUp" aria-label="Tourner vers le haut">↑</button><button type="button" class="btn" id="stlDown" aria-label="Tourner vers le bas">↓</button><button type="button" class="btn" id="stlPlus" aria-label="Agrandir">+</button><button type="button" class="btn" id="stlMoins" aria-label="Réduire">−</button><button type="button" class="btn" id="stlReset">Recentrer</button></div></div></section>
 
 <main id="musique" hidden>
   <section id="mGauche">
@@ -178,6 +183,25 @@
   if (B.onFermer) B.onFermer(() => { if (!fini) terminer(); else B.fin({}); });
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !fini && I.genre !== "jeu" && $("fin").hidden) { e.preventDefault(); terminer(); } });
 
+  // ---------- image / modèle STL local (un fichier choisi, jamais une importation du dossier) ----------
+  if (I.genre === "image" || I.genre === "modele") {
+    charge(false);$("coin").hidden=false;
+    function erreur(e){$("visuel").hidden=true;I.demander=false;message("Ce fichier ne peut pas être affiché",e.message||"Fichier inaccessible.",[["Fermer",()=>terminer(),true],["Ouvrir Rembobine",complet]]);}
+    if(I.err||!I.media)return erreur(Error(I.err||"Fichier inaccessible."));
+    $("visuel").hidden=false;
+    if(I.genre==="image"){
+      const img=$("imageSeule");img.hidden=false;img.alt=I.titre||"Image locale";img.onload=()=>{$("visuelInfos").textContent=`${I.titre} · ${img.naturalWidth} × ${img.naturalHeight}`;};img.onerror=()=>erreur(Error("Image non décodable ou fichier changé."));img.src=I.media;arret=()=>{img.removeAttribute("src");};return;
+    }
+    try {
+      await new Promise((ok,ko)=>{const s=document.createElement("script");s.src="rbbseul://app/seul-visuels.js";s.onload=ok;s.onerror=()=>ko(Error("Visionneur STL indisponible."));document.head.appendChild(s);});
+      const r=await fetch(I.media);if(!r.ok||Number(r.headers.get("content-length"))>RbbVisuels.MAX)throw Error("STL inaccessible ou trop volumineux.");const m=RbbVisuels.stl(await r.arrayBuffer());if(fini)return;
+      const canvas=$("modeleSeul");canvas.hidden=false;$("visuelCmd").hidden=false;
+      $("visuelInfos").textContent=`${I.titre} · ${m.triangles.toLocaleString("fr-FR")} triangles · dimensions STL (unités non spécifiées) : ${m.size.map(x=>Number(x.toPrecision(4))).join(" × ")}`;
+      const V=RbbVisuels.view(canvas,m);arret=V.close;
+      const cmd={stlLeft:()=>V.turn(-.2,0),stlRight:()=>V.turn(.2,0),stlUp:()=>V.turn(0,-.2),stlDown:()=>V.turn(0,.2),stlPlus:()=>V.zoom(1.12),stlMoins:()=>V.zoom(.9),stlReset:V.reset};for(const [id,fn] of Object.entries(cmd))$(id).onclick=fn;
+      canvas.onkeydown=e=>{const id={ArrowLeft:"stlLeft",ArrowRight:"stlRight",ArrowUp:"stlUp",ArrowDown:"stlDown","+":"stlPlus","-":"stlMoins",Home:"stlReset"}[e.key];if(id){e.preventDefault();cmd[id]();}};canvas.focus();
+    }catch(e){if(!fini)erreur(e);}return;
+  }
   // ---------- vidéo ----------
   if (I.genre === "video") {
     if (I.mpv) {

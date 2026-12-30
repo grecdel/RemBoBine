@@ -11,22 +11,33 @@ const SEUL = require("./seul");
 
 const TYPES = { mp4: "video/mp4", m4v: "video/mp4", mkv: "video/x-matroska", webm: "video/webm", mov: "video/quicktime", ogv: "video/ogg", avi: "video/x-msvideo", ts: "video/mp2t",
   mp3: "audio/mpeg", flac: "audio/flac", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", mka: "audio/x-matroska",
-  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", svg: "image/svg+xml",
+  stl: "model/stl", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", svg: "image/svg+xml",
   html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", json: "application/json", wasm: "application/wasm",
   srt: "text/plain; charset=utf-8", vtt: "text/vtt; charset=utf-8", ass: "text/plain; charset=utf-8" };
 const typeDe = (f) => TYPES[path.extname(f).slice(1).toLowerCase()] || "application/octet-stream";
 
 // un fichier, en entier ou par morceaux (en-tête Range : avancer dans un morceau, un film)
-function servir(file, req) {
-  let st; try { st = fs.statSync(file); if (!st.isFile()) throw new Error(); } catch (_) { return new Response("absent", { status: 404 }); }
+function servir(file, req, attendu) {
+  let fd, st;
+  const fermer = () => { if (fd !== undefined) { try { fs.closeSync(fd); } catch (_) {} fd = undefined; } };
+  try { fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK || 0)); st = fs.fstatSync(fd); if (!st.isFile()) { fermer(); return new Response("absent", { status: 404 }); } }
+  catch (e) { fermer(); const code = e.code === "EACCES" || e.code === "EPERM" ? 403 : e.code === "ENOENT" || e.code === "ENOTDIR" ? 404 : 503; return new Response("", { status: code }); }
+  if (attendu && (st.size !== attendu.size || st.dev !== attendu.dev || st.ino !== attendu.ino || st.mtimeMs !== attendu.mtimeMs || st.ctimeMs !== attendu.ctimeMs)) { fermer(); return new Response("", { status: 409 }); }
   const size = st.size, h = { "Content-Type": typeDe(file), "Accept-Ranges": "bytes", "Cache-Control": "no-store" };
-  const m = /^bytes=(\d*)-(\d*)$/.exec(String((req && req.headers.get("range")) || "").trim());
-  if (m && size > 0 && (m[1] || m[2])) {
-    let a = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2])), z = m[1] && m[2] ? Math.min(size - 1, Number(m[2])) : size - 1;
-    if (a >= size || a > z) return new Response("", { status: 416, headers: { "Content-Range": `bytes */${size}` } });
-    return new Response(Readable.toWeb(fs.createReadStream(file, { start: a, end: z })), { status: 206, headers: { ...h, "Content-Range": `bytes ${a}-${z}/${size}`, "Content-Length": String(z - a + 1) } });
+  const range = String((req && req.headers.get("range")) || "").trim();
+  const m = /^bytes=(\d*)-(\d*)$/.exec(range);
+  let status = 200, options = {}, headers = { ...h, "Content-Length": String(size) };
+  const refus = () => { fermer(); return new Response("", { status: 416, headers: { "Content-Range": `bytes */${size}` } }); };
+  if (range) {
+    if (!m || !size || (!m[1] && !m[2])) return refus();
+    const a = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2])), z = m[1] && m[2] ? Math.min(size - 1, Number(m[2])) : size - 1;
+    if (!Number.isSafeInteger(a) || !Number.isSafeInteger(z) || a >= size || a > z) return refus();
+    status = 206; options = { start: a, end: z }; headers = { ...h, "Content-Range": `bytes ${a}-${z}/${size}`, "Content-Length": String(z - a + 1) };
   }
-  return new Response(size ? Readable.toWeb(fs.createReadStream(file)) : "", { status: 200, headers: { ...h, "Content-Length": String(size) } });
+  if (!size || (req && req.method === "HEAD")) { fermer(); return new Response(null, { status, headers }); }
+  // Le descripteur déjà ouvert évite de relancer une ouverture asynchrone après avoir annoncé 200.
+  const stream = fs.createReadStream(file, { fd, autoClose: true, ...options }); fd = undefined;
+  return new Response(Readable.toWeb(stream), { status, headers });
 }
 
 module.exports = function createSeul(o) {
@@ -41,8 +52,8 @@ module.exports = function createSeul(o) {
       let u; try { u = new URL(req.url); } catch (_) { return new Response("", { status: 400 }); }
       if (u.host !== "app") return new Response("", { status: 404 });
       const p = decodeURIComponent(u.pathname);
-      if (p === "/seul.html") return servir(path.join(__dirname, "lecteur", "seul.html"), req);
-      if (p.startsWith("/media/")) { const f = S.media.get(p.slice(7)); return f ? servir(f, req) : new Response("", { status: 404 }); }
+      if (p === "/seul.html" || p === "/seul-visuels.js") return servir(path.join(__dirname, "lecteur", p.slice(1)), req);
+      if (p.startsWith("/media/")) { const f = S.media.get(p.slice(7)); return f ? servir(f, req, f===S.file ? S.visualStamp : null) : new Response("", { status: 404 }); }
       if (p.startsWith("/ejs/")) {
         const base = o.ejsDir(); if (!base) return new Response("", { status: 404 });
         const f = path.resolve(base, "." + p.slice(4));
@@ -56,10 +67,20 @@ module.exports = function createSeul(o) {
 
   // ---------- ce que la page doit savoir du fichier ----------
   function preparer(file) {
-    S.media = new Map(); S.demande = false; S.ferme = false;
+    S.media = new Map(); S.visualStamp = null; S.demande = false; S.ferme = false;
     const g = SEUL.genre(file), roots = o.roots();
     const I = { genre: g, titre: SEUL.titre(file), dossier: path.dirname(file), demander: SEUL.demanderAjout(file, roots, mem) };
-    if (g === "video") {
+    if (g === "image" || g === "modele") {
+      const V=require("./lecteur/seul-visuels");
+      try {
+        const fd=fs.openSync(file,fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK || 0));
+        try { const st=fs.fstatSync(fd); if(!st.isFile() || st.size>V.MAX || !st.size)throw Error("Fichier vide ou trop volumineux (16 Mio maximum).");
+          I.octets=st.size;S.visualStamp=st;
+          if(g==="image"){const b=Buffer.alloc(Math.min(st.size,1024*1024)),n=fs.readSync(fd,b,0,b.length,0);I.dimensions=V.imageHeader(b.subarray(0,n));const ext=path.extname(file).toLowerCase();if(!({png:[".png"],jpeg:[".jpg",".jpeg"],webp:[".webp"]}[I.dimensions.type]||[]).includes(ext))throw Error("L'extension ne correspond pas au format d'image.");}
+          I.media=media(file);
+        } finally {fs.closeSync(fd);}
+      } catch(e){I.err=e.code?"Fichier inaccessible.":e.message;I.demander=false;}
+    } else if (g === "video") {
       I.mpv = !!o.mpvBin(); I.media = media(file); I.reprise = mem.reprise(file);
       I.sous = SEUL.sousTitres(file).map((s) => ({ url: media(s.file), nom: path.basename(s.file), langue: s.langue }));
     } else if (g === "musique") {

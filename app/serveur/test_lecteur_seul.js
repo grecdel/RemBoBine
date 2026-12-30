@@ -61,7 +61,7 @@ const psx = S.choisirEmulateur(put("Jeux/PlayStation/Aventure.chd"), roots);
 check(psx.core === "psx" && psx.bios && psx.bios.ok === false && psx.bios.requis === false, "PlayStation : BIOS facultatif, absent, signalé");
 fs.mkdirSync(path.join(roots[0], "BIOS"), { recursive: true }); fs.writeFileSync(path.join(roots[0], "BIOS", "scph5501.bin"), Buffer.alloc(8));
 const psx2 = S.choisirEmulateur(path.join(T, "Jeux/PlayStation/Aventure.chd"), roots);
-check(psx2.bios.ok && psx2.bios.fichier.endsWith("scph5501.bin"), "BIOS trouvé dans Rembobine/BIOS (jamais téléchargé)");
+check(!psx2.bios.ok && /empreinte/.test(psx2.bios.sans), "BIOS factice trouvé mais refusé, repli HLE");
 const fds = S.choisirEmulateur(put("Jeux/Disque.fds"), roots);
 check(fds.bios && fds.bios.requis && !fds.bios.ok, "Famicom Disk System sans BIOS : refusé avec explication");
 // le code ne télécharge jamais de BIOS : aucune adresse d'internet dans la logique du lecteur seul
@@ -122,7 +122,7 @@ check(S.etatLinux(run, memD).musique === false, "xdg-mime qui répond Rembobine 
 
 // ---------- « Ouvrir avec » : raccourci Linux, paquet MIME, Windows ----------
 const lm = S.ligneMime();
-check(/^MimeType=video\/x-matroska;.*audio\/mpeg;.*application\/x-snes-rom;.*application\/x-rembobine-jeu;$/.test(lm), "ligne MimeType= du raccourci (vidéo, musique, jeux)");
+check(/^MimeType=image\/png;image\/jpeg;image\/webp;model\/stl;application\/sla;video\/x-matroska;.*audio\/mpeg;.*application\/x-snes-rom;.*application\/x-rembobine-jeu;$/.test(lm), "ligne MimeType= du raccourci (images, STL, vidéo, musique, jeux)");
 const inst = fs.readFileSync(path.join(__dirname, "..", "linux", "installer.sh"), "utf8");
 check(inst.includes(lm), "installer.sh écrit la même ligne MimeType=");
 check(fs.readFileSync(path.join(__dirname, "..", "linux", "rembobine-mime.xml"), "utf8") === S.mimeXml(), "rembobine-mime.xml à jour (node -e \"…mimeXml()\")");

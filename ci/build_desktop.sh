@@ -36,7 +36,7 @@ mkapp() {
   mkdir -p "$1/app" "$1/module"
   cp app/main.js app/module_natif.js app/module_web.js app/preload.js app/preload_module.js app/seul.js app/seul_main.js app/preload_seul.js app/package.json app/icon.png "$1/app/"
   # l'interface de lecture des films (script pour mpv) et le lecteur seul (« Ouvrir avec Rembobine »)
-  mkdir -p "$1/app/lecteur"; cp app/lecteur/*.lua app/lecteur/seul.html "$1/app/lecteur/"
+  mkdir -p "$1/app/lecteur"; cp app/lecteur/*.lua app/lecteur/seul.html app/lecteur/seul-visuels.js "$1/app/lecteur/"
   # le serveur de la maison : tous ses fichiers, sauf les tests
   mkdir -p "$1/app/serveur"; for f in app/serveur/*.js; do case "$f" in */test_*) ;; *) cp "$f" "$1/app/serveur/" ;; esac; done
   printf '{"version":"%s","build":%s,"label":"%s+%s","date":"%s","commit":"%s","depot":"%s"}\n' "$V" "$BN" "$V" "$BN" "$BDATE" "${GITHUB_SHA:-local}" "$DEPOT" > "$1/app/build.json"

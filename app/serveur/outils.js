@@ -30,4 +30,6 @@ function tool(name) {
 }
 // variables d'environnement pour lancer une AppImage sans FUSE
 const env = () => ({ ...process.env, APPIMAGE_EXTRACT_AND_RUN: "1" });
-module.exports = { setDir, tool, find, env };
+// La découverte réseau est facultative : elle ne doit jamais empêcher une lecture locale.
+function interfaces() { try { return Object.values(require("os").networkInterfaces()).flat().filter(Boolean); } catch (_) { return []; } }
+module.exports = { setDir, tool, find, env, interfaces };

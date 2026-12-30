@@ -63,13 +63,13 @@ check(ch.length === 1 && ch[0].desc === "Argent" && ch[0].code === "8001+FFFF" &
   check(tk && tk.players === 4, "joueurs lus dans la base locale .dat");
   check(dp && dp.players === 2 && dp.preview, "base .dat (nom avec région) et aperçu « -preview »");
   check(sp && sp.hack, "dossier Hacks → hack");
-  check(ga && ga.bios && ga.bios.key === "psx" && ga.bios.ok, "PlayStation : BIOS présent dans le dossier BIOS");
+  check(ga && ga.bios && ga.bios.key === "psx" && !ga.bios.ok && ga.bios.invalide, "PlayStation : BIOS factice présent mais refusé");
   check(pce && pce.bios && pce.bios.key === "pcecd" && !pce.bios.ok && pce.bios.requis, "PC Engine CD : BIOS manquant signalé");
   check(!games.some((x) => x.ext === "mp4"), "les vidéos d'aperçu ne deviennent pas des jeux");
   // disque 2 téléchargeable à part, BIOS servi, triche, aperçu
   const d2 = await req(`/media/${encodeURIComponent(ga.id + "~2")}?tok=${tok}`);
   check(d2.status === 200 && d2.buf.length === 3000 && d2.buf[0] === 2, "disque 2 servi à part");
-  check(ga.bios.fichier === "scph5501.bin" && (await req(`/api/jeux/bios/${ga.id}/scph5501.bin`, { tok })).buf.length === 512, "BIOS PlayStation servi à l'émulateur intégré (avec son nom)");
+  check(!ga.bios.fichier && (await req(`/api/jeux/bios/${ga.id}/scph5501.bin`, { tok })).status === 404, "BIOS PlayStation factice non servi");
   check((await req(`/api/jeux/bios/${pce.id}`, { tok })).status === 404, "BIOS absent → 404");
   const c = (await req(`/api/jeux/cht/${tk.id}`, { tok })).json;
   check(c && c.cheats.length === 2 && c.cheats[1].on && c.cheats[0].code === "7E0DBE:63", "codes .cht du jeu");
@@ -81,7 +81,7 @@ check(ch.length === 1 && ch[0].desc === "Argent" && ch[0].code === "8001+FFFF" &
   const pl = (await req("/api/game", { body: { id: pce.id }, tok })).json;
   check(pl && pl.ok === false && /dossier BIOS/.test(pl.err), "lancement refusé avec un message clair quand le BIOS manque");
   put("BIOS/syscard3.pce", blob(256));
-  check(/émulateur intégré|écran/.test(JSON.stringify((await req("/api/game", { body: { id: pce.id }, tok })).json)), "BIOS ajouté : le lancement passe (sans rescanner)");
+  check(/BIOS.*non reconnu/.test(JSON.stringify((await req("/api/game", { body: { id: pce.id }, tok })).json)), "BIOS factice ajouté : lancement toujours refusé (sans rescanner)");
 
   let r = await req(`${base}/state/1?profil=L%C3%A9a&at=1000&dev=tel`, { raw: Buffer.from("ETAT-A"), tok });
   check(r.json && r.json.ok, "envoi d'une sauvegarde rapide");

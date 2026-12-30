@@ -15,9 +15,11 @@ const os = require("os");
 const net = require("net");
 const crypto = require("crypto");
 const zlib = require("zlib");
+const { pipeline } = require("stream");
+const { interfaces } = require("./outils");
 const GZ = new Map();   // page et scripts déjà compressés (gzip), par fichier
 const { spawn, spawnSync } = require("child_process");
-const { scanLibrary, MIME, coverSig, coverUrl, setSecret } = require("./bibliotheque");
+const { scanLibrary, clientIds, MIME, coverSig, coverUrl, setSecret } = require("./bibliotheque");
 const { createFiches } = require("./fiches");
 const BP = require("./bibliotheque_plus");
 const { createInstaller } = require("./installer");
@@ -109,7 +111,7 @@ function createServer(opt = {}) {
   S.lecture = LX;
   function log(level, msg) { S.log.push({ t: Date.now(), level, msg: String(msg).slice(0, 500) }); if (S.log.length > 400) S.log.splice(0, S.log.length - 400); }
   function emitRoom(room) { const R = S.rooms.get(room); emit({ type: "room", room, peers: R ? [...R.entries()].map(([peer, x]) => ({ peer, presence: x.presence, name: x.name })) : [] }); }
-  function emit(ev) { const line = `data: ${JSON.stringify(ev)}\n\n`; for (const c of S.clients) { try { c.write(line); } catch (_) {} } }
+  function emit(ev) { const line = `data: ${JSON.stringify(ev)}\n\n`; for (const c of S.clients) { if (ev.type === "usb" && c.rbbGuest) continue; try { c.write(line); } catch (_) {} } }
   S.emit = emit;
   // seulement l'écran de la TV elle-même (manette virtuelle du téléphone : le moins de trafic possible)
   // (S.tvTaps : l'application de bureau y écoute la manette du téléphone pour la relayer au module, sur la même machine)
@@ -144,12 +146,12 @@ function createServer(opt = {}) {
     emit({ type: "scan", running: true });
     try {
       const t0 = Date.now(), prev = S.lib;
-      const lib = await scanLibrary(S.roots, (n) => { S.scan.files = n; }, { memo: MEM.memo, full: !!o.full });
+      const lib = await scanLibrary(S.roots, (n) => { S.scan.files = n; }, { memo: MEM.memo, full: !!o.full, previous: prev });
       BP.enrich(lib, { cleanTitle: require("./bibliotheque").cleanTitle, coverUrl, vue: lib.vue }); BPR.saisons.apply(lib, coverUrl);
       FI.apply(lib.items, coverUrl, lib.byId);
       PF.applyNfo(lib.items, lib.vue);   // âge conseillé lu dans les .nfo (passe devant internet)
       const ch = MEM.merge(lib, prev, S.roots);   // disque débranché : ses titres restent, hors ligne
-      const V = lib.vue; MEM.memo = V.memo;
+      const V = lib.vue; clientIds(lib, prev, MEM.memo, V.memo); MEM.memo = V.memo;
       const pubSig = pubSigOf(lib.items);
       const changed = pubSig !== S.lib.pubSig;
       S.lib = { items: lib.items, byId: lib.byId, t: changed || !S.lib.t ? Date.now() : S.lib.t, at: Date.now(), pubSig };
@@ -266,10 +268,17 @@ function createServer(opt = {}) {
     setTimeout(() => { try { p.proc.kill(); } catch (_) {} }, 800);
   }
   // files : un fichier (film, épisode) ou une liste (album : les pistes ; diaporama : les photos)
+  function lireLocal(f, repertoire = false) {
+    if (!libFile(f)) return false;
+    try { const st = fs.statSync(f); if (!(st.isFile() || (repertoire && st.isDirectory()))) return false; fs.accessSync(f, fs.constants.R_OK); return true; } catch (_) { return false; }
+  }
   async function playOnTv(files, key, title, o = {}) {
     const bin = mpvBin(); if (!bin) return { ok: false, err: "Le lecteur mpv n'est pas installé sur cet appareil." };
-    await stopPlayer();
     const list = Array.isArray(files) ? files : [files], single = list.length === 1 && !o.photos;
+    // Les URL optiques viennent exclusivement de Maison, jamais d'une requête utilisateur.
+    const optical = !!o.args && list.length === 1 && /^(cdda|dvd|bd):\/\/$/.test(list[0]);
+    if (!list.length || (!optical && !list.every((f) => lireLocal(f)))) return { ok: false, err: "Ce média est absent, inaccessible ou hors de la bibliothèque. Vérifie le disque." };
+    await stopPlayer();
     const start = single && (S.prog[key] && S.prog[key].pos > 30 && S.prog[key].pos < (S.prog[key].dur || Infinity) - 60) ? Math.floor(S.prog[key].pos) : 0;
     // le lecteur de cartouches tape des chiffres comme un clavier : dans mpv, ils changeraient le volume ou les couleurs
     const conf = path.join(S.data, "mpv-input.conf");
@@ -294,6 +303,7 @@ function createServer(opt = {}) {
     let proc; try { proc = spawn(bin, args, { stdio: "ignore", env: require("./outils").env() }); } catch (e) { return { ok: false, err: String(e) }; }
     const pl = { proc, key, title, start, pos: start, dur: 0, paused: false, id: o.id || key, kind: o.kind || "film", ui };
     S.player = pl;
+    const launched = new Promise((resolve) => { proc.once("spawn", () => resolve(true)); proc.once("error", () => resolve(false)); });
     // la position est relevée régulièrement : reprise au bon endroit la prochaine fois
     pl.timer = setInterval(async () => {
       if (S.player !== pl) return;
@@ -313,7 +323,8 @@ function createServer(opt = {}) {
       if (pl.dur && pl.pos > pl.dur - 90) { S.prog[key] = { pos: 0, dur: pl.dur, t: Date.now(), seen: true }; saveProg(); }
       else if (single && pl.savedAt) saveProg();   // dernière position relevée
     });
-    proc.on("error", (e) => { log("error", "mpv : " + e.message); if (S.player === pl) S.player = null; });
+    proc.on("error", (e) => { clearInterval(pl.timer); LX.stopped(pl); log("error", "mpv : " + (e.code || "erreur")); if (S.player === pl) S.player = null; });
+    if (!await launched) return { ok: false, err: "Impossible de démarrer le lecteur mpv sur cet appareil." };
     log("info", `lecture sur la TV : ${title}`);
     emit({ type: "playing", key, id: pl.id, kind: pl.kind, title, pos: start, dur: 0, paused: false });
     return { ok: true, start };
@@ -368,9 +379,10 @@ function createServer(opt = {}) {
   }
   S.debranche = debranche;
   function playGame(it) {
+    if (!lireLocal(it.file, it.heavy && it.sys === "ps3")) return { ok: false, err: "Ce jeu est absent, inaccessible ou hors de la bibliothèque. Vérifie le disque." };
     // BIOS indispensable absent (PC Engine CD, Mega-CD, Famicom Disk System, Neo Geo) : un message clair plutôt qu'un écran noir
     const bi = it.pub && it.pub.bios;
-    if (bi) { bi.ok = !!biosFind(bi.key, S.roots, it.file); if (bi.requis && !bi.ok) return { ok: false, err: `BIOS manquant : ${bi.txt}. Dépose-le dans le dossier BIOS (il vient de ta console).` }; }
+    if (bi) { bi.ok = !!biosFind(bi.key, S.roots, it.file); if (bi.requis && !bi.ok) return { ok: false, err: `BIOS manquant ou non reconnu : ${bi.txt}. Dépose un dump valide dans le dossier BIOS (il vient de ta console).` }; }
     // consoles lourdes (PSP → PS3, GameCube, Wii, Xbox) : les vrais émulateurs installés sur cette machine
     if (it.heavy) { const r = CS.launch(it.sys, it.file, S.roots, log); if (r.ok) emit({ type: "game", title: it.title }); return r; }
     const ra = opt.retroarch || which("retroarch");
@@ -400,8 +412,8 @@ function createServer(opt = {}) {
   S.maison = MA;
 
   // ---------- état de la machine ----------
-  function ip() { for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === "IPv4" && !a.internal && !/^100\./.test(a.address)) return a.address; return "127.0.0.1"; }
-  function tailscaleIp() { for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === "IPv4" && /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a.address)) return a.address; return ""; }
+  function ip() { for (const a of interfaces()) if (a.family === "IPv4" && !a.internal && !/^100\./.test(a.address)) return a.address; return "127.0.0.1"; }
+  function tailscaleIp() { for (const a of interfaces()) if (a.family === "IPv4" && /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a.address)) return a.address; return ""; }
   // (température, disques, mémoire, Wi-Fi : voir systeme.js)
 
   // ---------- réponses HTTP ----------
@@ -427,20 +439,36 @@ function createServer(opt = {}) {
       req.on("error", () => { if (!over) { over = true; resolve({}); } }); });
   }
   async function sendFile(req, res, file, mime) {
-    let st; try { st = await fsp.stat(file); } catch (_) { return send(res, 404, { ok: false, err: "introuvable" }); }
+    // Ouvrir avant d'annoncer le statut : un fichier peut disparaître ou devenir illisible
+    // entre le scan et la lecture (USB retiré, permissions modifiées).
+    let fh, st;
+    try { fh = await fsp.open(file, "r"); st = await fh.stat(); }
+    catch (e) {
+      if (fh) await fh.close().catch(() => {});
+      const denied = e.code === "EACCES" || e.code === "EPERM";
+      const missing = e.code === "ENOENT" || e.code === "ENOTDIR";
+      return send(res, denied ? 403 : missing ? 404 : 503, { ok: false, err: denied ? "Fichier illisible (droits d'accès)." : missing ? "introuvable" : "Le disque ne répond pas." });
+    }
+    const finish = async () => { await fh.close().catch(() => {}); res.end(); };
+    if (!st.isFile()) { await fh.close().catch(() => {}); return send(res, 404, { ok: false, err: "introuvable" }); }
     const type = mime || MIME[path.extname(file).slice(1).toLowerCase()] || "application/octet-stream";
     const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || "");
+    let options = {}, status = 200, h = { "Content-Type": type, "Content-Length": st.size, "Accept-Ranges": "bytes" };
     if (range && (range[1] || range[2])) {
       let a = range[1] ? Number(range[1]) : st.size - Number(range[2]), z = range[1] && range[2] ? Number(range[2]) : st.size - 1;
       if (isNaN(a) || a < 0) a = 0; if (z >= st.size) z = st.size - 1;
-      if (a > z || a >= st.size) { res.writeHead(416, { "Content-Range": `bytes */${st.size}` }); return res.end(); }
-      res.writeHead(206, { "Content-Type": type, "Content-Length": z - a + 1, "Content-Range": `bytes ${a}-${z}/${st.size}`, "Accept-Ranges": "bytes" });
-      if (req.method === "HEAD") return res.end();
-      return fs.createReadStream(file, { start: a, end: z }).pipe(res);
+      if (a > z || a >= st.size) { res.writeHead(416, { "Content-Range": `bytes */${st.size}` }); return finish(); }
+      status = 206; h = { ...h, "Content-Length": z - a + 1, "Content-Range": `bytes ${a}-${z}/${st.size}` };
+      options = { start: a, end: z };
     }
-    res.writeHead(200, { "Content-Type": type, "Content-Length": st.size, "Accept-Ranges": "bytes" });
-    if (req.method === "HEAD") return res.end();
-    fs.createReadStream(file).pipe(res);
+    if (res.destroyed) { await fh.close().catch(() => {}); return; }
+    res.writeHead(status, h);
+    if (req.method === "HEAD" || !st.size) return finish();
+    // Une coupure USB durant le flux ferme uniquement cette réponse ; le serveur et les autres lectures survivent.
+    // pipeline ferme aussi le descripteur quand le lecteur ferme sa connexion.
+    pipeline(fh.createReadStream(options), res, (e) => {
+      if (e && e.code !== "ERR_STREAM_PREMATURE_CLOSE") log("warn", "lecture locale interrompue : " + (e.code || "erreur"));
+    });
   }
   // un fichier de la bibliothèque n'est servi que s'il est VRAIMENT dans un dossier de médias (lien symbolique ou
   // liste .m3u piégés vers /etc, les réglages du serveur… : refusés) ; les jaquettes peuvent aussi venir du cache des fiches
@@ -664,6 +692,11 @@ function createServer(opt = {}) {
     if (p === "/api/stream") {
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
       res.write(`data: ${JSON.stringify({ type: "hello", name: S.cfg.name })}\n\n`);
+      // Un disque peut être branché avant le démarrage ou pendant que l'écran est fermé.
+      // L'état initial est individuel, sans exposer les chemins aux invités.
+      if (!W.guest) for (const d of MA.usb) {
+        if (!S.roots.includes(d.path)) res.write(`data: ${JSON.stringify({ type: "usb", path: d.path, name: d.name, inLib: false })}\n\n`);
+      }
       S.clients.add(res); res.rbbTv = isLocal(req); res.rbbGuest = !!W.guest;   // l'écran de la TV elle-même (kiosque) ; un invité (pas les nouvelles des mises à jour)
       try { req.socket.setNoDelay(true); } catch (_) {}   // manette du téléphone : chaque touche part tout de suite
       const ka = setInterval(() => { try { res.write(": ping\n\n"); } catch (_) {} }, 25000);
@@ -765,7 +798,7 @@ function createServer(opt = {}) {
       { const off = debranche(it); if (off) return send(res, 200, off); }
       let file = it.parts || it.file, key = it.id, title = it.title;   // film en plusieurs morceaux : lus à la suite
       if (it.kind === "serie") {
-        const ep = (b.ep && S.lib.byId.get(String(b.ep))) || nextEpisode(it); if (!ep) return send(res, 200, { ok: false, err: "Aucun épisode." });
+        const ep = b.ep ? (it.episodes || []).find((e) => e.id === String(b.ep)) : nextEpisode(it); if (!ep) return send(res, 200, { ok: false, err: b.ep ? "Cet épisode ne fait pas partie de cette série." : "Aucun épisode." });
         file = ep.file; key = ep.id; title = `${it.title} · S${ep.s}E${ep.e}`;
       }
       if (it.kind === "episode") { file = it.file; title = it.title; }
@@ -953,7 +986,8 @@ function createServer(opt = {}) {
     try {
       const t0 = Date.now(), kept = await MEM.load(S.roots, memCheck());
       if (kept && kept.items.length) {
-        FI.apply(kept.items, coverUrl, kept.byId); BPR.saisons.apply(kept, coverUrl);   // fiches trouvées depuis (gardées à part)
+        FI.apply(kept.items, coverUrl, kept.byId); BPR.saisons.apply(kept, coverUrl);
+        clientIds(kept, kept, MEM.memo, MEM.memo);   // fiches trouvées depuis (gardées à part)
         S.lib = { items: kept.items, byId: kept.byId, t: kept.at || Date.now(), at: kept.at, stored: true, pubSig: pubSigOf(kept.items) };
         log("info", `bibliothèque gardée relue : ${kept.items.length} éléments en ${Date.now() - t0} ms (analyse du ${new Date(kept.at).toLocaleString("fr-FR")})`);
       }
@@ -1009,7 +1043,7 @@ let ifCache = { t: 0, nets: [] };
 function ownNets() {   // le réseau de chaque carte de cette machine (adresse + masque), relu toutes les 30 s
   if (Date.now() - ifCache.t > 30000) {
     const nets = [];
-    try { for (const a of Object.values(os.networkInterfaces()).flat()) if (a && a.family === "IPv4" && a.netmask) { const m = ip4n(a.netmask); if (m >= 0) nets.push([ip4n(a.address), m]); } } catch (_) {}
+    try { for (const a of interfaces()) if (a && a.family === "IPv4" && a.netmask) { const m = ip4n(a.netmask); if (m >= 0) nets.push([ip4n(a.address), m]); } } catch (_) {}
     ifCache = { t: Date.now(), nets };
   }
   return ifCache.nets;

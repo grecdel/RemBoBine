@@ -7,7 +7,7 @@
 //  - Séances programmées : date, heure, film ; rappel envoyé à la TV et aux téléphones 10 minutes avant.
 "use strict";
 const dgram = require("dgram");
-const os = require("os");
+const { interfaces } = require("./outils");
 const crypto = require("crypto");
 const fs = require("fs");
 
@@ -31,7 +31,7 @@ function createTelephone(o) {
   function targets() {
     if (o.udpTargets) return o.udpTargets;   // tests : adresses fixes
     const out = new Set([`255.255.255.255:${UDP_PORT}`]);
-    for (const a of Object.values(os.networkInterfaces()).flat()) {
+    for (const a of interfaces()) {
       if (!a || a.family !== "IPv4" || a.internal || !a.netmask) continue;
       const ip = a.address.split(".").map(Number), m = a.netmask.split(".").map(Number);
       out.add(ip.map((x, i) => (x & m[i]) | (~m[i] & 255)).join(".") + ":" + UDP_PORT);

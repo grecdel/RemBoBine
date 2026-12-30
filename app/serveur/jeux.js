@@ -86,16 +86,24 @@ function biosKey(sys, file, base) {
   if ((sys === "arcade" || sys === "mame") && /neo ?geo(?! ?pocket)/i.test(rel)) return "neogeo";
   return "";
 }
-function biosFind(key, roots, file) {
-  const B = BIOS[key]; if (!B) return "";
-  const cands = CS.biosFiles(roots); try { if (file) for (const f of fs.readdirSync(path.dirname(file))) cands.push(path.join(path.dirname(file), f)); } catch (_) {}
-  for (const n of B.noms) { const f = cands.find((x) => path.basename(x).toLowerCase() === n); if (f) return f; }
-  return "";
+function biosLocate(key, roots, file) {
+  const B = BIOS[key]; if (!B) return { file: "", invalid: false };
+  const FW = require("./firmware");
+  const cands = CS.biosFiles(roots), allowed = roots.slice();
+  try { if (file) { const d = path.dirname(file); allowed.push(d); for (const f of fs.readdirSync(d)) cands.push(path.join(d, f)); } } catch (_) {}
+  let invalid = false;
+  for (const name of B.noms) for (const f of cands.filter(x => path.basename(x).toLowerCase() === name)) {
+    if (FW.inspect(f, allowed) === "reconnu") return { file: f, invalid: false };
+    invalid = true;
+  }
+  return { file: "", invalid };
 }
+function biosFind(key, roots, file) { return biosLocate(key, roots, file).file; }
 function biosEtat(sys, file, base, roots) {
   const key = biosKey(sys, file, base); if (!key) return null;
-  const B = BIOS[key], found = biosFind(key, roots, file);
-  return { key, txt: B.txt, requis: B.requis, ok: !!found, sans: B.sans, ...(found ? { fichier: path.basename(found) } : {}) };
+  const B = BIOS[key], loc = biosLocate(key, roots, file);
+  const sans = B.sans + (loc.invalid ? " Un fichier du bon nom a été trouvé mais son type, sa taille ou son empreinte ne correspond pas à une version référencée. Vérifie ton dump." : "");
+  return { key, txt: B.txt, requis: B.requis, ok: !!loc.file, sans, ...(loc.file ? { fichier: path.basename(loc.file), controle: "empreinte-reconnue" } : loc.invalid ? { invalide: true } : {}) };
 }
 
 // ---------- codes de triche (.cht de RetroArch) ----------
@@ -227,7 +235,7 @@ function createJeux(o) {
     if ((m = /^\/api\/jeux\/bios\/([^/]+)(?:\/[^/]*)?$/.exec(p))) {
       if (W && W.guest) return h.send(res, 403, { ok: false, err: "Réservé à la maison (accès invité)." });   // un BIOS ne sort pas de la maison
       const it = game(m[1]); if (!it || !it.pub.bios) return h.send(res, 404, { ok: false });
-      const f = biosFind(it.pub.bios.key, o.roots, it.file); if (!f) return h.send(res, 404, { ok: false, err: "BIOS absent" });
+      const f = biosFind(it.pub.bios.key, o.roots, it.file); if (!f) return h.send(res, 404, { ok: false, err: "BIOS absent ou non reconnu" });
       return h.sendFile(req, res, f, "application/octet-stream");
     }
     if ((m = /^\/api\/jeux\/cht\/([^/]+)$/.exec(p))) {
