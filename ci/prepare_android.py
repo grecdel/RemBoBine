@@ -105,7 +105,11 @@ depot = os.environ.get("RBB_DEPOT") or os.environ.get("GITHUB_REPOSITORY") or "g
 if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", depot):
     depot = "grecdel/Rembobine"
 bdate = os.environ.get("BUILD_DATE") or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-(raw / "rbb_build.json").write_text(json.dumps({"version": version, "build": bn, "label": f"{version}+{bn}", "date": bdate, "depot": depot}, ensure_ascii=False))
+# adresse du relais des signalements (variable de dépôt RBB_RELAIS_URL, voir outils/relais-signalements) ; vide = pas de relais
+relais = os.environ.get("RBB_RELAIS_URL", "").strip()
+if not re.fullmatch(r"https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?", relais):
+    relais = ""
+(raw / "rbb_build.json").write_text(json.dumps({"version": version, "build": bn, "label": f"{version}+{bn}", "date": bdate, "depot": depot, "relais": relais.rstrip("/")}, ensure_ascii=False))
 # l'émulateur intégré (préparé par ci/emulateurs.sh build), servi par l'appli sans internet
 ejs = root / "build" / "ejs"
 if ejs.exists():

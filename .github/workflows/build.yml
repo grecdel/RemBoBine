@@ -274,6 +274,8 @@ jobs:
           RBB_UPDATE_KEY: ${{ secrets.RBB_UPDATE_KEY }}
           # dépôt où l'appli cherchera ses mises à jour (écrit dans son build.json)
           RBB_DEPOT: ${{ needs.preparer.outputs.depot }}
+          # adresse du relais des signalements (variable de dépôt, pas un secret ; vide = pas de relais)
+          RBB_RELAIS_URL: ${{ vars.RBB_RELAIS_URL }}
       - run: gh release upload "$ETAPE" build/dist/Rembobine-Linux-PC.tar.gz build/dist/Rembobine-RaspberryPi.tar.gz build/dist/Rembobine-Windows.zip --clobber
         env:
           GH_TOKEN: ${{ github.token }}
@@ -381,6 +383,8 @@ jobs:
           RBB_PCK_KEY: ${{ steps.coffre.outputs.cle }}
           # dépôt où l'appli Android cherchera ses mises à jour (écrit dans res/raw/rbb_build.json)
           RBB_DEPOT: ${{ needs.preparer.outputs.depot }}
+          # adresse du relais des signalements (variable de dépôt, pas un secret ; vide = pas de relais)
+          RBB_RELAIS_URL: ${{ vars.RBB_RELAIS_URL }}
         run: bash ci/module/fabriquer.sh android
       - name: Journal du module
         if: ${{ !cancelled() }}
